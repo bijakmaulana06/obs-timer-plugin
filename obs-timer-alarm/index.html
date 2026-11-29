@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseFade — OBS Timer, Custom Alarm &amp; Scene Switcher Studio</title>
+  <link rel="stylesheet" href="css/styles.css?v=8" />
+</head>
+<body class="studio-body">
+  <!-- Top Studio Header -->
+  <header class="studio-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="13" r="8"></circle>
+            <path d="M12 9v4l2.5 2.5"></path>
+            <path d="M9 3h6"></path>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>PulseFade Studio <span class="badge-pill">OBS + AdvSS</span></h1>
+          <p>Hosted OBS Countdown Timer, Customizable Alarm &amp; WebSocket Fade Controller</p>
+        </div>
+      </div>
+
+      <div class="header-status-group">
+        <div id="peerStatusChip" class="status-chip" title="Sync status with overlay.html in OBS">
+          <span class="status-dot"></span>
+          <span id="peerStatusText">Overlay Standby</span>
+        </div>
+        <div id="obsStatusChip" class="status-chip" title="OBS WebSocket v5 status">
+          <span class="status-dot"></span>
+          <span id="obsStatusText">OBS Disconnected</span>
+        </div>
+        <button id="headerCopyOverlayBtn" class="btn btn-sm btn-cyan" type="button">
+          Copy OBS Link
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- OBS Dock / Compact Unified Navigation Bar -->
+  <nav id="dockTabsNav" class="dock-tabs-bar" role="tablist" aria-label="OBS Dock Sections">
+    <button class="dock-tab-btn active" data-dock-tab="colControl" type="button">Control</button>
+    <button class="dock-tab-btn" data-dock-tab="tabAlarmFade" type="button">Alarm</button>
+    <button class="dock-tab-btn" data-dock-tab="tabObsAdvss" type="button">OBS</button>
+    <button class="dock-tab-btn" data-dock-tab="tabThemeLinks" type="button">Style</button>
+    <button class="dock-tab-btn" data-dock-tab="tabTelemetryLog" type="button">Log</button>
+  </nav>
+
+  <!-- Hosted Ready-to-Use Link Bar -->
+  <section class="link-hero-bar">
+    <div class="link-hero-card">
+      <div class="link-hero-info">
+        <div class="link-hero-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+          </svg>
+        </div>
+        <div class="link-hero-text">
+          <h2>Ready-to-Use OBS Browser Source Link</h2>
+          <p>Paste into OBS Browser Source (1920&times;1080 or 800&times;350). Encodes your alarm, theme &amp; OBS triggers automatically.</p>
+        </div>
+      </div>
+
+      <div class="link-url-box">
+        <input id="overlayLinkInput" class="link-url-input" type="text" readonly value="" aria-label="OBS Browser Source URL" />
+        <button id="copyOverlayUrlBtn" class="btn btn-primary btn-sm" type="button">Copy Link</button>
+        <button id="copyDockUrlBtn" class="btn btn-sm" type="button" title="Copy compact URL for OBS -> Docks -> Custom Browser Docks">Copy Dock URL</button>
+        <a id="openOverlayPreviewBtn" class="btn btn-sm" href="overlay.html" target="_blank" rel="noopener">Open Overlay</a>
+      </div>
+
+      <div class="link-options-inline">
+        <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+          <input id="chkLinkAutostart" type="checkbox" /> Auto-start on load
+        </label>
+        <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+          <input id="chkLinkIncludePw" type="checkbox" checked /> Include OBS password in link
+        </label>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Two-Column Studio Workspace -->
+  <main class="studio-grid">
+    <!-- LEFT COLUMN: Live Preview & Timer Transport -->
+    <div id="colControl" class="col-stack dock-section-active">
+      <section class="panel-card">
+        <div class="panel-head">
+          <div class="panel-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+            <span>Preview &amp; Control</span>
+          </div>
+          <div class="panel-head-actions">
+            <button id="btnTogglePreviewStage" class="btn btn-sm" type="button" title="Collapse or expand live preview canvas">Hide Preview</button>
+            <button id="btnManualFadeToggle" class="btn btn-sm" type="button" title="Test fade/veil toggle right now">Fade</button>
+            <button id="btnQuickMuteAlarm" class="btn btn-sm btn-danger" type="button" style="display:none;">Mute</button>
+          </div>
+        </div>
+
+        <div class="panel-body">
+          <!-- Mode Switcher: Countdown Timer vs Digital Clock -->
+          <div class="mode-switcher" role="tablist" aria-label="Overlay Mode">
+            <button id="btnModeTimer" class="mode-switch-btn active" type="button">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2.5 2.5"></path><path d="M9 3h6"></path></svg>
+              Countdown Timer
+            </button>
+            <button id="btnModeClock" class="mode-switch-btn" type="button">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="5" width="18" height="14" rx="3"></rect><path d="M12 9v3l2 2"></path></svg>
+              Digital Clock (Jam)
+            </button>
+          </div>
+
+          <!-- Transparent Stage -->
+          <div id="previewStageContainer" class="preview-stage-wrap">
+            <span class="preview-stage-badge">OBS Canvas</span>
+            <div id="livePreviewMount" class="preview-Scale-box"></div>
+          </div>
+
+          <!-- COUNTDOWN TIMER CONTROLS -->
+          <div id="timerControlsGroup" style="display:flex;flex-direction:column;gap:15px;">
+            <!-- Primary Start / Pause / Reset / Test End -->
+            <div class="transport-row">
+              <button id="btnStartPause" class="btn btn-primary" type="button">Start Timer</button>
+              <button id="btnReset" class="btn" type="button">Reset</button>
+              <button id="btnSimulateEnd" class="btn btn-warning" type="button" title="Jump to last 2 seconds to test alarm + OBS fade!">Test End (2s)</button>
+            </div>
+
+            <!-- Quick Presets -->
+            <div class="field">
+              <label>Quick Countdown Presets</label>
+              <div class="preset-chips" id="presetChips">
+                <button class="chip-btn" data-sec="60" type="button">1m</button>
+                <button class="chip-btn" data-sec="180" type="button">3m</button>
+                <button class="chip-btn active" data-sec="300" type="button">5m</button>
+                <button class="chip-btn" data-sec="600" type="button">10m</button>
+                <button class="chip-btn" data-sec="900" type="button">15m</button>
+                <button class="chip-btn" data-sec="1800" type="button">30m</button>
+              </div>
+            </div>
+
+            <!-- Live Time Nudge -->
+            <div class="field">
+              <label>Live Time Adjust (Works While Running)</label>
+              <div class="nudge-row">
+                <button class="btn btn-sm" data-nudge="-60" type="button">-1m</button>
+                <button class="btn btn-sm" data-nudge="-15" type="button">-15s</button>
+                <button class="btn btn-sm" data-nudge="15" type="button">+15s</button>
+                <button class="btn btn-sm" data-nudge="60" type="button">+1m</button>
+              </div>
+            </div>
+
+            <!-- Exact HH:MM:SS Input -->
+            <div class="field">
+              <label>Custom Duration (Hours / Minutes / Seconds)</label>
+              <div class="duration-hms-group">
+                <div class="hms-box">
+                  <input id="inpHours" class="input" type="number" min="0" max="99" value="0" aria-label="Hours" />
+                  <span class="hms-unit">h</span>
+                </div>
+                <div class="hms-box">
+                  <input id="inpMinutes" class="input" type="number" min="0" max="59" value="5" aria-label="Minutes" />
+                  <span class="hms-unit">m</span>
+                </div>
+                <div class="hms-box">
+                  <input id="inpSeconds" class="input" type="number" min="0" max="59" value="0" aria-label="Seconds" />
+                  <span class="hms-unit">s</span>
+                </div>
+                <button id="btnApplyDuration" class="btn btn-cyan" type="button">Set</button>
+              </div>
+            </div>
+
+            <!-- Overlay Text Labels -->
+            <div class="field-grid-2">
+              <div class="field">
+                <label for="inpTitleText">Header Label</label>
+                <input id="inpTitleText" class="input" type="text" value="STARTING SOON" placeholder="e.g. STARTING SOON" />
+              </div>
+              <div class="field">
+                <label for="inpEndText">Text at 00:00</label>
+                <input id="inpEndText" class="input" type="text" value="WE ARE LIVE" placeholder="Leave blank for 00:00" />
+              </div>
+            </div>
+          </div>
+
+          <!-- DIGITAL CLOCK CONTROLS -->
+          <div id="clockControlsGroup" style="display:none;flex-direction:column;gap:14px;">
+            <div class="field-grid-2">
+              <div class="field">
+                <label for="selClockFormat">Format Jam</label>
+                <select id="selClockFormat" class="select">
+                  <option value="24" selected>24 Jam Standar (21:45:00)</option>
+                  <option value="12">12 Jam AM / PM (09:45:00 PM)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="selClockLocale">Bahasa Hari &amp; Tanggal</label>
+                <select id="selClockLocale" class="select">
+                  <option value="id-ID" selected>Indonesia (MINGGU, 29 NOV 2026)</option>
+                  <option value="en-US">English (SUNDAY, NOV 29, 2026)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field-grid-2">
+              <div class="field">
+                <label for="inpClockTitle">Header Badge Label</label>
+                <input id="inpClockTitle" class="input" type="text" value="ON AIR" placeholder="e.g. LIVE STREAM / ON AIR" />
+              </div>
+              <div class="field">
+                <label for="inpClockZone">Zona Waktu / Badge</label>
+                <input id="inpClockZone" class="input mono" type="text" value="AUTO" placeholder="AUTO (WIB/WITA/WIT) atau kosongkan" />
+              </div>
+            </div>
+
+            <div class="field-grid-2">
+              <div class="toggle-row">
+                <div class="toggle-text">
+                  <strong>Tampilkan Detik (:SS)</strong>
+                  <span>Badge detik digital real-time</span>
+                </div>
+                <label class="switch">
+                  <input id="chkClockSeconds" type="checkbox" checked />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+
+              <div class="toggle-row">
+                <div class="toggle-text">
+                  <strong>Tampilkan Hari &amp; Tanggal</strong>
+                  <span>Bar tanggal di bawah jam</span>
+                </div>
+                <label class="switch">
+                  <input id="chkClockDate" type="checkbox" checked />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+
+              <div class="toggle-row">
+                <div class="toggle-text">
+                  <strong>Kedip Titik Dua (:)</strong>
+                  <span>Efek detak jam digital klasik</span>
+                </div>
+                <label class="switch">
+                  <input id="chkClockBlink" type="checkbox" checked />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+
+              <div class="field" style="justify-content:center;">
+                <button id="btnCopyClockOnlyUrl" class="btn btn-cyan" type="button" style="height:100%;">
+                  Copy Dedicated Clock Link
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- RIGHT COLUMN: Alarm, OBS + AdvSS Collaboration, Theme & Log -->
+    <div id="colRight" class="col-stack">
+      <nav id="desktopTabsNav" class="tabs-nav" role="tablist">
+        <button class="tab-btn active" data-tab="tabAlarmFade" type="button">1. Alarm &amp; Fade</button>
+        <button class="tab-btn" data-tab="tabObsAdvss" type="button">2. OBS &amp; Adv. Scene Switcher</button>
+        <button class="tab-btn" data-tab="tabThemeLinks" type="button">3. Theme &amp; Share Links</button>
+      </nav>
+
+      <!-- TAB 1: ALARM & FADE BEHAVIOR -->
+      <div id="tabAlarmFade" class="tab-pane active">
+        <section class="panel-card">
+          <div class="panel-head">
+            <div class="panel-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+              Customizable Alarm Sound
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button id="btnTestAlarm" class="btn btn-sm btn-cyan" type="button">Test Alarm</button>
+              <button id="btnStopAlarm" class="btn btn-sm" type="button">Stop</button>
+            </div>
+          </div>
+
+          <div class="panel-body">
+            <div class="toggle-row">
+              <div class="toggle-text">
+                <strong>Play Alarm When Timer Ends</strong>
+                <span>Triggers custom alarm sound at 00:00 before or during OBS fade</span>
+              </div>
+              <label class="switch">
+                <input id="chkAlarmEnabled" type="checkbox" checked />
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+
+            <div class="field-grid-2">
+              <div class="field">
+                <label for="selAlarmPreset">Alarm Sound Preset / Source</label>
+                <select id="selAlarmPreset" class="select"></select>
+              </div>
+              <div class="field">
+                <label for="rngAlarmVolume">Alarm Volume <span id="lblAlarmVolume">80%</span></label>
+                <div style="padding-top:9px;">
+                  <input id="rngAlarmVolume" type="range" min="0" max="100" value="80" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Custom URL Box (shown when custom_url selected) -->
+            <div id="boxCustomAudioUrl" class="field" style="display:none;">
+              <label for="inpCustomAudioUrl">Direct Audio URL (.mp3, .wav, .ogg — Included in Hosted Link!)</label>
+              <input id="inpCustomAudioUrl" class="input mono" type="url" placeholder="https://example.com/my-alarm.mp3" />
+            </div>
+
+            <!-- Custom Local File Upload (shown when custom_file selected) -->
+            <div id="boxCustomAudioFile" class="field" style="display:none;">
+              <label>Upload Custom Audio File (Saved in Browser Storage)</label>
+              <label class="upload-zone" for="inpAudioFile">
+                <span id="lblUploadedAudioName">Click to select an .mp3, .wav, or .ogg file</span>
+                <input id="inpAudioFile" type="file" accept="audio/*" style="display:none;" />
+              </label>
+            </div>
+
+            <div class="field-grid-3">
+              <div class="field">
+                <label for="selAlarmPlayMode">Alarm Playback Mode</label>
+                <select id="selAlarmPlayMode" class="select">
+                  <option value="once" selected>Play Full Audio Until End (No Cut)</option>
+                  <option value="repeat">Repeat Full Audio N Times</option>
+                </select>
+              </div>
+
+              <div id="boxRepeatCount" class="field" style="display:none;">
+                <label for="inpAlarmRepeats">Repeat Count</label>
+                <input id="inpAlarmRepeats" class="input mono" type="number" min="1" max="20" value="3" />
+              </div>
+
+              <div id="boxAlarmDuration" class="field" style="display:none;">
+                <label for="inpAlarmDurationSec">Alarm Duration (s)</label>
+                <input id="inpAlarmDurationSec" class="input mono" type="number" min="1" max="120" value="5" />
+              </div>
+
+              <div class="field">
+                <label for="selAudioTarget">Where Audio Plays</label>
+                <select id="selAudioTarget" class="select">
+                  <option value="overlay_preferred" selected>OBS Overlay (Fallback Here)</option>
+                  <option value="overlay_only">OBS Overlay Only</option>
+                  <option value="control_only">Control Panel Only</option>
+                  <option value="both">Both</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="guide-box">
+              <strong>Can't hear the OBS Browser Source in your headphones?</strong><br />
+              If you checked <code>Control audio via OBS</code> in Browser Source Properties, OBS mutes local monitoring by default (viewers hear it, you don't). To hear it yourself: click the <strong>Gear icon</strong> in OBS <strong>Audio Mixer &rarr; Advanced Audio Properties</strong> and set your Browser Source's <strong>Audio Monitoring</strong> to <code>Monitor and Output</code> (or uncheck <code>Control audio via OBS</code> to play directly to Desktop Audio).
+            </div>
+          </div>
+        </section>
+
+        <!-- Fade & Post-Timer Trigger Timing -->
+        <section class="panel-card">
+          <div class="panel-head">
+            <div class="panel-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4"></path></svg>
+              When Timer Ends &amp; Alarm Plays &rarr; Fade Behavior
+            </div>
+          </div>
+
+          <div class="panel-body">
+            <div class="field-grid-2">
+              <div class="field">
+                <label for="selTriggerTiming">When to Trigger OBS Fade / Hide</label>
+                <select id="selTriggerTiming" class="select">
+                  <option value="after_alarm" selected>After Alarm Finishes Playing (Recommended)</option>
+                  <option value="on_end">Immediately at 00:00 (While Alarm Plays)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="inpExtraDelayMs">Extra Post-Alarm Delay (ms)</label>
+                <input id="inpExtraDelayMs" class="input mono" type="number" min="0" max="30000" step="100" value="300" />
+              </div>
+            </div>
+
+            <div class="field-grid-2">
+              <div class="field">
+                <label for="selOverlayEndEffect">Browser Source Built-in Fade Effect</label>
+                <select id="selOverlayEndEffect" class="select">
+                  <option value="fade_out_timer" selected>Smoothly Fade Out &amp; Hide Timer</option>
+                  <option value="unveil_from_black">Hide the Fade Veil (Start Dark &rarr; Reveal Scene)</option>
+                  <option value="fade_to_black_veil">Trigger Full-Screen Fade to Black</option>
+                  <option value="none">None (Let OBS / Adv. Scene Switcher Fade)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="inpOverlayFadeMs">Overlay CSS Fade Duration (ms)</label>
+                <input id="inpOverlayFadeMs" class="input mono" type="number" min="100" max="10000" step="100" value="1200" />
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- TAB 2: OBS WEBSOCKET & ADVANCED SCENE SWITCHER -->
+      <div id="tabObsAdvss" class="tab-pane">
+        <!-- OBS Connection -->
+        <section class="panel-card">
+          <div class="panel-head">
+            <div class="panel-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg>
+              OBS WebSocket v5 Connection
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button id="btnObsConnect" class="btn btn-sm btn-primary" type="button">Connect</button>
+              <button id="btnObsDisconnect" class="btn btn-sm" type="button">Disconnect</button>
+            </div>
+          </div>
+
+          <div class="panel-body">
+            <div class="toggle-row">
+              <div class="toggle-text">
+                <strong>Enable OBS WebSocket Integration</strong>
+                <span>OBS Studio &rarr; Tools &rarr; WebSocket Server Settings (Port 4455)</span>
+              </div>
+              <label class="switch">
+                <input id="chkObsEnabled" type="checkbox" checked />
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+
+            <div class="field-grid-2">
+              <div class="field">
+                <label for="inpObsUrl">WebSocket Server URL (Use 127.0.0.1)</label>
+                <input id="inpObsUrl" class="input mono" type="text" value="ws://127.0.0.1:4455" placeholder="ws://127.0.0.1:4455" />
+              </div>
+              <div class="field">
+                <label for="inpObsPassword">Server Password (Optional)</label>
+                <input id="inpObsPassword" class="input mono" type="password" placeholder="Leave blank if auth disabled" />
+              </div>
+            </div>
+
+            <div id="httpsNoticeBox" class="guide-box" style="display:none;">
+              <strong>Hosted HTTPS Tip:</strong> Keep URL set to <code>ws://127.0.0.1:4455</code> (loopback). Inside OBS Browser Source &amp; OBS Custom Docks it connects automatically. If an external browser blocks <code>ws://</code>, allow <em>Insecure content</em> in your browser's site lock icon or run the control panel as an OBS Custom Browser Dock!
+            </div>
+          </div>
+        </section>
+
+        <!-- Advanced Scene Switcher Collaboration -->
+        <section class="panel-card">
+          <div class="panel-head">
+            <div class="panel-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="16 3 21 3 21 8"></polyline><line x1="4" y1="20" x2="21" y2="3"></line><polyline points="21 16 21 21 16 21"></polyline><line x1="15" y1="15" x2="21" y2="21"></line><line x1="4" y1="4" x2="9" y2="9"></line></svg>
+              Advanced Scene Switcher Collaboration
+            </div>
+            <button id="btnTestAdvssFade" class="btn btn-sm btn-cyan" type="button">Send Fade Trigger Now</button>
+          </div>
+
+          <div class="panel-body">
+            <div class="toggle-row">
+              <div class="toggle-text">
+                <strong>Send Vendor Triggers to Advanced Scene Switcher</strong>
+                <span>Uses <code>CallVendorRequest</code> (<code>AdvancedSceneSwitcherMessage</code>)</span>
+              </div>
+              <label class="switch">
+                <input id="chkAdvssEnabled" type="checkbox" checked />
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+
+            <div class="field-grid-2">
+              <div class="field">
+                <label for="inpAdvssAfterAlarm">Fade / Hide Trigger (Post-Alarm)</label>
+                <div class="copy-inline-row">
+                  <input id="inpAdvssAfterAlarm" class="input mono" type="text" value="timer_fade_now" />
+                  <button class="btn btn-sm" data-copy-target="inpAdvssAfterAlarm" type="button">Copy</button>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="inpAdvssOnEnd">At 00:00 (Alarm Starts)</label>
+                <div class="copy-inline-row">
+                  <input id="inpAdvssOnEnd" class="input mono" type="text" value="timer_ended" />
+                  <button class="btn btn-sm" data-copy-target="inpAdvssOnEnd" type="button">Copy</button>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="inpAdvssOnStart">On Timer Start</label>
+                <div class="copy-inline-row">
+                  <input id="inpAdvssOnStart" class="input mono" type="text" value="timer_started" />
+                  <button class="btn btn-sm" data-copy-target="inpAdvssOnStart" type="button">Copy</button>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="inpAdvssOnReset">On Timer Reset</label>
+                <div class="copy-inline-row">
+                  <input id="inpAdvssOnReset" class="input mono" type="text" value="timer_reset" />
+                  <button class="btn btn-sm" data-copy-target="inpAdvssOnReset" type="button">Copy</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-text">
+                <strong>Accept Incoming Commands FROM Advanced Scene Switcher</strong>
+                <span>Control this timer from OBS macros: <code>start</code>, <code>pause</code>, <code>reset</code>, <code>restart</code>, <code>stop_alarm</code>, <code>fade</code>, <code>unfade</code>, <code>add:60</code>, <code>set:300</code></span>
+              </div>
+              <label class="switch">
+                <input id="chkAdvssIncoming" type="checkbox" checked />
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+
+            <div class="guide-box">
+              <strong>How to link in Advanced Scene Switcher (takes 15 seconds):</strong><br />
+              1. Open <strong>Tools &rarr; Advanced Scene Switcher &rarr; Macros</strong> and click <strong>+</strong> to add a macro.<br />
+              2. <strong>Condition (If):</strong> Choose <code>Websocket</code> &rarr; <em>Received message</em> matches <code id="guideTriggerCode">timer_fade_now</code>.<br />
+              3. <strong>Action (Then):</strong> Choose <code>Scene</code> (Switch scene with <strong>Fade</strong> transition) OR <code>Scene Item Visibility</code> (Hide your Fade/Overlay source with a Fade hide-transition) OR <code>Filter</code>!
+            </div>
+          </div>
+        </section>
+
+        <!-- Direct OBS WebSocket Fade / Hide Actions -->
+        <section class="panel-card">
+          <div class="panel-head">
+            <div class="panel-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
+              Direct OBS Fade / Source Hide (Optional Built-in Actions)
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button id="btnRefreshObsLists" class="btn btn-sm" type="button">Load OBS Scenes</button>
+              <button id="btnTestDirectObs" class="btn btn-sm btn-cyan" type="button">Test Action</button>
+            </div>
+          </div>
+
+          <div class="panel-body">
+            <div class="field-grid-3">
+              <div class="field">
+                <label for="selDirectSourceAction">Source Visibility / Hide Fade</label>
+                <select id="selDirectSourceAction" class="select">
+                  <option value="none" selected>Disabled</option>
+                  <option value="hide">Hide Source (Triggers OBS Hide Fade)</option>
+                  <option value="show">Show Source (Triggers OBS Show Fade)</option>
+                  <option value="toggle">Toggle Source Visibility</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="inpTargetScene">In OBS Scene</label>
+                <input id="inpTargetScene" list="dlObsScenes" class="input" type="text" placeholder="Select or type scene" />
+                <datalist id="dlObsScenes"></datalist>
+              </div>
+              <div class="field">
+                <label for="inpTargetSource">Target Source (e.g. Fade / Timer)</label>
+                <input id="inpTargetSource" list="dlObsSources" class="input" type="text" placeholder="Select or type source" />
+                <datalist id="dlObsSources"></datalist>
+              </div>
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-text">
+                <strong>Also Switch OBS Scene Using Fade Transition</strong>
+                <span>Automatically transitions to your live scene when the timer &amp; alarm finish</span>
+              </div>
+              <label class="switch">
+                <input id="chkDirectSceneSwitch" type="checkbox" />
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+
+            <div id="boxDirectSceneSwitch" class="field-grid-3" style="display:none;">
+              <div class="field">
+                <label for="inpSwitchToScene">Switch to Scene</label>
+                <input id="inpSwitchToScene" list="dlObsScenes" class="input" type="text" placeholder="e.g. Main Gameplay" />
+              </div>
+              <div class="field">
+                <label for="inpTransitionName">OBS Transition</label>
+                <input id="inpTransitionName" list="dlObsTransitions" class="input" type="text" value="Fade" />
+                <datalist id="dlObsTransitions">
+                  <option value="Fade"></option>
+                  <option value="Cut"></option>
+                  <option value="Swipe"></option>
+                  <option value="Stinger"></option>
+                </datalist>
+              </div>
+              <div class="field">
+                <label for="inpTransitionMs">Transition Duration (ms)</label>
+                <input id="inpTransitionMs" class="input mono" type="number" min="50" max="10000" step="50" value="800" />
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- TAB 3: THEME & HOSTED LINKS -->
+      <div id="tabThemeLinks" class="tab-pane">
+        <!-- 16-TEMPLATE GALLERY -->
+        <section class="panel-card">
+          <div class="panel-head">
+            <div class="panel-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="13.5" cy="6.5" r=".5"></circle><circle cx="17.5" cy="10.5" r=".5"></circle><circle cx="8.5" cy="7.5" r=".5"></circle><circle cx="6.5" cy="12.5" r=".5"></circle><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"></path></svg>
+              <span>Template Gallery (16 Designs)</span>
+            </div>
+          </div>
+
+          <div class="panel-body">
+            <div class="gallery-filters" id="galleryFilters">
+              <button class="filter-pill active" data-cat="all" type="button">All (16)</button>
+              <button class="filter-pill" data-cat="modern" type="button">Modern</button>
+              <button class="filter-pill" data-cat="gaming" type="button">Gaming / HUD</button>
+              <button class="filter-pill" data-cat="retro" type="button">Retro / 80s</button>
+              <button class="filter-pill" data-cat="clean" type="button">Clean / Cozy</button>
+            </div>
+
+            <div class="template-gallery-grid" id="themeSelector"></div>
+
+            <div class="field">
+              <label>Quick Color Palettes</label>
+              <div class="palette-row" id="palettePickerRow"></div>
+            </div>
+
+            <div class="field-grid-3 color-grid-3">
+              <div class="field">
+                <label>Primary Accent</label>
+                <div class="color-picker-wrap">
+                  <input id="clrAccent" type="color" value="#6366f1" />
+                  <span id="lblClrAccent">#6366f1</span>
+                </div>
+              </div>
+              <div class="field">
+                <label>Secondary Glow</label>
+                <div class="color-picker-wrap">
+                  <input id="clrSecondary" type="color" value="#22d3ee" />
+                  <span id="lblClrSecondary">#22d3ee</span>
+                </div>
+              </div>
+              <div class="field">
+                <label>Digits Color</label>
+                <div class="color-picker-wrap">
+                  <input id="clrText" type="color" value="#f8fafc" />
+                  <span id="lblClrText">#f8fafc</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="field-grid-2">
+              <div class="field">
+                <label for="rngCardOpacity">Backdrop Opacity <span id="lblCardOpacity">78%</span></label>
+                <input id="rngCardOpacity" type="range" min="0" max="100" value="78" />
+              </div>
+              <div class="field">
+                <label for="rngScale">Overlay Scale <span id="lblScale">100%</span></label>
+                <input id="rngScale" type="range" min="50" max="180" value="100" />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PER-PART SHOW / HIDE CONTROLS -->
+        <section class="panel-card">
+          <div class="panel-head">
+            <div class="panel-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+              <span>Show / Hide Bagian Template</span>
+            </div>
+            <div class="panel-head-actions">
+              <button id="btnPartsShowAll" class="btn btn-sm btn-cyan" type="button">Show All</button>
+              <button id="btnPartsMinimal" class="btn btn-sm" type="button">Digits Only</button>
+            </div>
+          </div>
+
+          <div class="panel-body">
+            <div class="parts-grid">
+              <label class="part-toggle-pill">
+                <span>Card / Frame Bg</span>
+                <span class="switch"><input id="chkPartCardBg" type="checkbox" checked /><span class="switch-slider"></span></span>
+              </label>
+
+              <label class="part-toggle-pill">
+                <span>Header Label</span>
+                <span class="switch"><input id="chkPartLabel" type="checkbox" checked /><span class="switch-slider"></span></span>
+              </label>
+
+              <label class="part-toggle-pill">
+                <span>Live Status Dot</span>
+                <span class="switch"><input id="chkPartLiveDot" type="checkbox" checked /><span class="switch-slider"></span></span>
+              </label>
+
+              <label class="part-toggle-pill">
+                <span>Decor / Frame FX</span>
+                <span class="switch"><input id="chkPartDecor" type="checkbox" checked /><span class="switch-slider"></span></span>
+              </label>
+
+              <label class="part-toggle-pill">
+                <span>Progress Bar / Dial</span>
+                <span class="switch"><input id="chkShowProgress" type="checkbox" checked /><span class="switch-slider"></span></span>
+              </label>
+
+              <label class="part-toggle-pill">
+                <span>Main Digits / Time</span>
+                <span class="switch"><input id="chkPartDigits" type="checkbox" checked /><span class="switch-slider"></span></span>
+              </label>
+
+              <label class="part-toggle-pill">
+                <span>Seconds (:SS)</span>
+                <span class="switch"><input id="chkPartSeconds" type="checkbox" checked /><span class="switch-slider"></span></span>
+              </label>
+
+              <label class="part-toggle-pill">
+                <span>Day &amp; Date Bar</span>
+                <span class="switch"><input id="chkPartDate" type="checkbox" checked /><span class="switch-slider"></span></span>
+              </label>
+
+              <label class="part-toggle-pill">
+                <span>Timezone (WIB)</span>
+                <span class="switch"><input id="chkPartZone" type="checkbox" checked /><span class="switch-slider"></span></span>
+              </label>
+
+              <label class="part-toggle-pill">
+                <span>AM / PM Badge</span>
+                <span class="switch"><input id="chkPartAmPm" type="checkbox" checked /><span class="switch-slider"></span></span>
+              </label>
+
+              <label class="part-toggle-pill">
+                <span>End Text at 00:00</span>
+                <span class="switch"><input id="chkPartEndText" type="checkbox" checked /><span class="switch-slider"></span></span>
+              </label>
+
+              <label class="part-toggle-pill">
+                <span>Tenths (&lt; 10s)</span>
+                <span class="switch"><input id="chkShowTenths" type="checkbox" /><span class="switch-slider"></span></span>
+              </label>
+            </div>
+
+            <div class="field-grid-2">
+              <div class="toggle-row">
+                <div class="toggle-text">
+                  <strong>Urgent Pulse Near 00:00</strong>
+                  <span>Pulses digits in final 15s</span>
+                </div>
+                <label class="switch">
+                  <input id="chkPulseLow" type="checkbox" checked />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+
+              <div class="toggle-row">
+                <div class="toggle-text">
+                  <strong>Auto-Restart on OBS Show</strong>
+                  <span>Resets timer when scene activates</span>
+                </div>
+                <label class="switch">
+                  <input id="chkAutoRestartObs" type="checkbox" checked />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel-card">
+          <div class="panel-head">
+            <div class="panel-title">Hosted Sync Channel &amp; URL Shortcuts</div>
+          </div>
+          <div class="panel-body">
+            <div class="field-grid-2">
+              <div class="field">
+                <label for="inpChannelId">Live Sync Channel ID</label>
+                <div class="copy-inline-row">
+                  <input id="inpChannelId" class="input mono" type="text" />
+                  <button id="btnNewChannel" class="btn btn-sm" type="button">New ID</button>
+                </div>
+              </div>
+              <div class="field">
+                <label>OBS Custom Browser Dock Link</label>
+                <div class="copy-inline-row">
+                  <input id="inpDockUrlFull" class="input mono" type="text" readonly />
+                  <button id="btnCopyDock2" class="btn btn-sm btn-cyan" type="button">Copy</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="guide-box">
+              <strong>Quick URL Parameters (Optional):</strong> When hosted on Vercel, Netlify, GitHub Pages, or Cloudflare Pages, you can either copy the full configured link above OR pass readable URL flags directly:<br />
+              <code>overlay.html?t=5m&amp;title=STARTING+SOON&amp;theme=neon&amp;alarm=prism_chime&amp;advss=timer_fade_now&amp;autostart=1</code>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- LIVE TELEMETRY LOG -->
+      <div id="tabTelemetryLog" class="dock-log-pane">
+        <section class="panel-card">
+          <div class="panel-head">
+            <div class="panel-title">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
+              <span>OBS &amp; Scene Switcher Log</span>
+            </div>
+            <button id="btnClearLog" class="btn btn-sm" type="button">Clear</button>
+          </div>
+          <div class="panel-body" style="padding:10px;">
+            <div id="eventLog" class="event-log"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite">Copied to clipboard!</div>
+
+  <script src="js/obs-ws.js?v=8"></script>
+  <script src="js/state-sync.js?v=8"></script>
+  <script src="js/audio-engine.js?v=8"></script>
+  <script src="js/overlay-renderer.js?v=8"></script>
+  <script src="js/control.js?v=8"></script>
+</body>
+</html>

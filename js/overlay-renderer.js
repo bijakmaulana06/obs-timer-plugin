@@ -357,6 +357,68 @@
       this.cardEl.classList.toggle('hide-ampm', config.showAmPm === false);
     }
 
+    applyCustomStyles(config) {
+      if (!this.cardEl) return;
+
+      // Font family override
+      const ff = config.fontFamily && config.fontFamily !== 'default' ? `'${config.fontFamily}', sans-serif` : '';
+      this.cardEl.classList.toggle('has-font-override', Boolean(ff));
+      this.rootEl.style.setProperty('--ot-font-override', ff || 'inherit');
+
+      // Border radius override (-1 = template default)
+      const rad = Number(config.borderRadius);
+      const hasRad = Number.isFinite(rad) && rad >= 0;
+      this.cardEl.classList.toggle('has-radius-override', hasRad);
+      if (hasRad) this.rootEl.style.setProperty('--ot-radius-override', `${rad}px`);
+
+      // Backdrop blur override
+      const blurPx = Number.isFinite(Number(config.backdropBlur)) ? Number(config.backdropBlur) : 18;
+      this.rootEl.style.setProperty('--ot-blur', `${blurPx}px`);
+
+      // Letter spacing override
+      const ls = Number(config.letterSpacing) || 0;
+      this.cardEl.classList.toggle('has-ls-override', ls !== 0);
+      this.rootEl.style.setProperty('--ot-ls-override', `${ls}px`);
+
+      // Glow intensity (0..200%)
+      const glow = Number.isFinite(Number(config.glowIntensity)) ? Number(config.glowIntensity) : 100;
+      if (glow === 100) {
+        this.cardHostEl.style.filter = '';
+      } else if (glow <= 0) {
+        this.cardHostEl.style.filter = 'none';
+      } else {
+        const px = Math.round((glow / 100) * 18);
+        this.cardHostEl.style.filter = `drop-shadow(0 0 ${px}px color-mix(in srgb, var(--ot-accent) 60%, transparent))`;
+      }
+
+      // Text outline for legibility over bright gameplay
+      this.cardEl.classList.toggle('has-text-outline', Boolean(config.textOutline));
+
+      // Screen position anchor (applied in actual OBS overlay, centered in Dock preview)
+      if (!this.isPreview) {
+        const anchor = config.positionAnchor || 'center';
+        const pad = Math.max(0, Number(config.positionPadding) || 0);
+        this.rootEl.dataset.anchor = anchor;
+        this.rootEl.style.padding = `${pad}px`;
+      } else {
+        this.rootEl.dataset.anchor = 'center';
+        this.rootEl.style.padding = '0px';
+      }
+
+      // Custom CSS injection (cached by string to avoid DOM thrash at 60fps)
+      const rawCss = String(config.customCss || '');
+      if (this._lastCustomCss !== rawCss) {
+        this._lastCustomCss = rawCss;
+        let styleEl = document.getElementById('otUserCustomCss');
+        if (!styleEl && rawCss.trim()) {
+          styleEl = document.createElement('style');
+          styleEl.id = 'otUserCustomCss';
+          document.head.appendChild(styleEl);
+        }
+        if (styleEl) styleEl.textContent = rawCss;
+      }
+    }
+
     render(config, runtime) {
       const mode = config.widgetMode === 'clock' ? 'clock' : 'timer';
       const theme = config.theme || 'glass';
@@ -380,6 +442,7 @@
       this.rootEl.style.setProperty('--ot-fade-ms', `${Number(config.overlayFadeDurationMs) || 1200}ms`);
 
       this.applyPartVisibility(config);
+      this.applyCustomStyles(config);
 
       if (mode === 'clock') {
         this.renderClock(config, runtime);
@@ -439,6 +502,29 @@
         this.labelTextEl.textContent = title;
         if (!title && this.labelWrapEl) this.labelWrapEl.style.display = 'none';
         else if (this.labelWrapEl) this.labelWrapEl.style.display = '';
+      }
+
+      const isStopwatch = config.widgetMode === 'stopwatch';
+      if (isStopwatch) {
+        const elapsedMs = Math.max(0, Number(runtime.elapsedMs || 0));
+        const goalMs = Math.max(0, (Number(config.stopwatchGoalSec) || 0) * 1000);
+        this.digitsEl.classList.remove('ot-end-text');
+        this.digitsEl.textContent = global.StateSync.formatTime(
+          elapsedMs,
+          config.showHours || elapsedMs >= 3600000,
+          false
+        );
+
+        const pct = goalMs > 0 ? Math.min(1, elapsedMs / goalMs) : ((elapsedMs / 1000) % 60) / 60;
+        if (this.progressFillEl) this.progressFillEl.style.width = `${(pct * 100).toFixed(2)}%`;
+        if (this.ringFgEl) {
+          this.ringFgEl.style.strokeDashoffset = `${(this.ringCircumference * (1 - pct)).toFixed(2)}`;
+        }
+        this.cardEl.classList.remove('is-low');
+        this.cardEl.classList.toggle('is-alarming', Boolean(runtime.alarmPlaying));
+        this.veilEl.classList.remove('visible');
+        this.scalerEl.classList.toggle('faded-out', Boolean(runtime.fadedOut));
+        return;
       }
 
       const remMs = Math.max(0, Number(runtime.remainingMs ?? config.durationSec * 1000));

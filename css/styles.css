@@ -2532,3 +2532,210 @@ body.overlay-body {
 .ot-card.hide-ampm .ot-clk-ampm {
   display: none !important;
 }
+
+/* =========================================================
+   DEEP CUSTOMIZATION OVERRIDES, SCREEN ANCHORS & GUIDE UI
+   ========================================================= */
+.ot-card.has-font-override .ot-digits,
+.ot-card.has-font-override .ot-clk-hm,
+.ot-card.has-font-override .ot-clk-sec-badge,
+.ot-card.has-font-override .ot-flip-tile span {
+  font-family: var(--ot-font-override) !important;
+}
+
+.ot-card.has-radius-override {
+  border-radius: var(--ot-radius-override) !important;
+}
+
+.ot-card.has-ls-override .ot-digits,
+.ot-card.has-ls-override .ot-clk-hm {
+  letter-spacing: var(--ot-ls-override) !important;
+}
+
+.ot-card.has-text-outline .ot-digits,
+.ot-card.has-text-outline .ot-clk-hm,
+.ot-card.has-text-outline .ot-label,
+.ot-card.has-text-outline .ot-clk-date {
+  -webkit-text-stroke: 1.5px rgba(0, 0, 0, 0.85);
+  paint-order: stroke fill;
+  text-shadow: 0 3px 10px rgba(0, 0, 0, 0.92), 0 0 2px #000 !important;
+}
+
+.ot-card.theme-glass,
+.ot-card.theme-flip,
+.ot-card.theme-ring,
+.ot-card.theme-pill,
+.ot-card.theme-cozy {
+  backdrop-filter: blur(var(--ot-blur, 18px));
+  -webkit-backdrop-filter: blur(var(--ot-blur, 18px));
+}
+
+/* OBS Screen Position Anchors */
+.ot-root[data-anchor="top-left"] {
+  align-items: start;
+  justify-items: start;
+}
+.ot-root[data-anchor="top-right"] {
+  align-items: start;
+  justify-items: end;
+}
+.ot-root[data-anchor="bottom-left"] {
+  align-items: end;
+  justify-items: start;
+}
+.ot-root[data-anchor="bottom-right"] {
+  align-items: end;
+  justify-items: end;
+}
+.ot-root[data-anchor="top-left"] .ot-widget-scaler { transform-origin: top left; }
+.ot-root[data-anchor="top-right"] .ot-widget-scaler { transform-origin: top right; }
+.ot-root[data-anchor="bottom-left"] .ot-widget-scaler { transform-origin: bottom left; }
+.ot-root[data-anchor="bottom-right"] .ot-widget-scaler { transform-origin: bottom right; }
+
+/* 4-Mode Switcher inside Control Panel */
+.mode-switcher.mode-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.mode-switcher.mode-4 .mode-switch-btn {
+  padding: 7px 4px;
+  font-size: 0.72rem;
+  gap: 4px;
+}
+
+/* 6-Tab Dock Bar (Control | Alarm | OBS | Style | Log | Guide) */
+body.is-dock-layout .dock-tabs-bar {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+/* Profiles & Custom CSS textarea */
+.textarea-code {
+  width: 100%;
+  min-height: 76px;
+  resize: vertical;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  color: #a5f3fc;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.73rem;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  outline: none;
+}
+.textarea-code:focus {
+  border-color: var(--accent);
+}
+
+.profile-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.profile-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  min-width: 0;
+}
+
+.profile-item-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.profile-item-info strong {
+  font-size: 0.76rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.profile-item-info span {
+  font-size: 0.67rem;
+  color: var(--text-secondary);
+}
+
+/* Quick Tutorial & Usage Guide Cards */
+.tut-step {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--border-subtle);
+  min-width: 0;
+}
+
+.tut-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: #fff;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.tut-content {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  font-size: 0.75rem;
+  line-height: 1.48;
+  color: #cbd5e1;
+}
+
+.tut-content strong {
+  color: #fff;
+  font-size: 0.8rem;
+}
+
+.tut-content code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(9, 11, 16, 0.75);
+  color: #67e8f9;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  word-break: break-all;
+}
+
+.kbd-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.kbd-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+}
+
+.kbd-key {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.69rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  color: #fff;
+}

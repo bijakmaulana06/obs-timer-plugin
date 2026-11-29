@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PulseFade — OBS Timer, Custom Alarm &amp; Scene Switcher Studio</title>
-  <link rel="stylesheet" href="css/styles.css?v=8" />
+  <link rel="stylesheet" href="css/styles.css?v=9" />
 </head>
 <body class="studio-body">
   <!-- Top Studio Header -->
@@ -47,6 +47,7 @@
     <button class="dock-tab-btn" data-dock-tab="tabObsAdvss" type="button">OBS</button>
     <button class="dock-tab-btn" data-dock-tab="tabThemeLinks" type="button">Style</button>
     <button class="dock-tab-btn" data-dock-tab="tabTelemetryLog" type="button">Log</button>
+    <button class="dock-tab-btn" data-dock-tab="tabGuide" type="button">Guide</button>
   </nav>
 
   <!-- Hosted Ready-to-Use Link Bar -->
@@ -101,16 +102,12 @@
         </div>
 
         <div class="panel-body">
-          <!-- Mode Switcher: Countdown Timer vs Digital Clock -->
-          <div class="mode-switcher" role="tablist" aria-label="Overlay Mode">
-            <button id="btnModeTimer" class="mode-switch-btn active" type="button">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2.5 2.5"></path><path d="M9 3h6"></path></svg>
-              Countdown Timer
-            </button>
-            <button id="btnModeClock" class="mode-switch-btn" type="button">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="5" width="18" height="14" rx="3"></rect><path d="M12 9v3l2 2"></path></svg>
-              Digital Clock (Jam)
-            </button>
+          <!-- 4-Mode Switcher: Timer | Clock | Target Time | Stopwatch -->
+          <div class="mode-switcher mode-4" role="tablist" aria-label="Overlay Mode">
+            <button id="btnModeTimer" class="mode-switch-btn active" type="button">Timer</button>
+            <button id="btnModeClock" class="mode-switch-btn" type="button">Jam</button>
+            <button id="btnModeTarget" class="mode-switch-btn" type="button">Target</button>
+            <button id="btnModeStopwatch" class="mode-switch-btn" type="button">Stopwatch</button>
           </div>
 
           <!-- Transparent Stage -->
@@ -256,16 +253,52 @@
               </div>
             </div>
           </div>
+
+          <!-- TARGET TIME CONTROLS ("Hitung Mundur ke Jam Tertentu") -->
+          <div id="targetControlsGroup" style="display:none;flex-direction:column;gap:12px;">
+            <div class="field-grid-2">
+              <div class="field">
+                <label for="inpTargetClockTime">Target Jam (24-Jam)</label>
+                <input id="inpTargetClockTime" class="input mono" type="time" value="20:00" />
+              </div>
+              <div class="field" style="justify-content:flex-end;">
+                <button id="btnStartTargetCountdown" class="btn btn-primary" type="button">Start to Target</button>
+              </div>
+            </div>
+            <div class="nudge-row">
+              <button class="btn btn-sm" data-target-offset="10" type="button">+10m</button>
+              <button class="btn btn-sm" data-target-offset="30" type="button">+30m</button>
+              <button class="btn btn-sm" data-target-offset="60" type="button">+1 Jam</button>
+              <button id="btnTargetNextHour" class="btn btn-sm btn-cyan" type="button">Jam Berikutnya</button>
+            </div>
+            <div class="guide-box">
+              <strong>Mode Target Time:</strong> Otomatis menghitung mundur menuju jam yang ditentukan (misal <code>20:00</code>). Saat tepat mencapai target, alarm &amp; OBS fade otomatis berjalan.
+            </div>
+          </div>
+
+          <!-- STOPWATCH / COUNT-UP CONTROLS -->
+          <div id="stopwatchControlsGroup" style="display:none;flex-direction:column;gap:12px;">
+            <div class="transport-row">
+              <button id="btnSwStartPause" class="btn btn-primary" type="button">Start Stopwatch</button>
+              <button id="btnSwReset" class="btn" type="button">Reset 00:00</button>
+              <button id="btnSwAddMin" class="btn btn-cyan" type="button">+1m</button>
+            </div>
+            <div class="field">
+              <label for="inpSwGoalSec">Goal Alarm (Detik — 0 = Tanpa Batas)</label>
+              <input id="inpSwGoalSec" class="input mono" type="number" min="0" max="86400" value="0" placeholder="0 = count up bebas" />
+            </div>
+          </div>
         </div>
       </section>
     </div>
 
-    <!-- RIGHT COLUMN: Alarm, OBS + AdvSS Collaboration, Theme & Log -->
+    <!-- RIGHT COLUMN: Alarm, OBS + AdvSS Collaboration, Theme, Guide & Log -->
     <div id="colRight" class="col-stack">
       <nav id="desktopTabsNav" class="tabs-nav" role="tablist">
         <button class="tab-btn active" data-tab="tabAlarmFade" type="button">1. Alarm &amp; Fade</button>
-        <button class="tab-btn" data-tab="tabObsAdvss" type="button">2. OBS &amp; Adv. Scene Switcher</button>
-        <button class="tab-btn" data-tab="tabThemeLinks" type="button">3. Theme &amp; Share Links</button>
+        <button class="tab-btn" data-tab="tabObsAdvss" type="button">2. OBS &amp; AdvSS</button>
+        <button class="tab-btn" data-tab="tabThemeLinks" type="button">3. Style &amp; Profiles</button>
+        <button class="tab-btn" data-tab="tabGuide" type="button">4. Tutorial &amp; Guide</button>
       </nav>
 
       <!-- TAB 1: ALARM & FADE BEHAVIOR -->
@@ -398,6 +431,26 @@
               <div class="field">
                 <label for="inpOverlayFadeMs">Overlay CSS Fade Duration (ms)</label>
                 <input id="inpOverlayFadeMs" class="input mono" type="number" min="100" max="10000" step="100" value="1200" />
+              </div>
+            </div>
+
+            <!-- Warning Cues Before 00:00 -->
+            <div class="field-grid-3">
+              <div class="field">
+                <label for="selTickWarning">Countdown Tick Audio</label>
+                <select id="selTickWarning" class="select">
+                  <option value="0" selected>Off</option>
+                  <option value="5">Last 5 Seconds</option>
+                  <option value="10">Last 10 Seconds</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="inpAdvssWarnSec">Pre-End Cue At (s)</label>
+                <input id="inpAdvssWarnSec" class="input mono" type="number" min="5" max="3600" value="60" />
+              </div>
+              <div class="field">
+                <label for="inpAdvssWarnMsg">AdvSS Warning Msg</label>
+                <input id="inpAdvssWarnMsg" class="input mono" type="text" placeholder="e.g. timer_warn_1m" />
               </div>
             </div>
           </div>
@@ -589,6 +642,27 @@
               <div class="field">
                 <label for="inpTransitionMs">Transition Duration (ms)</label>
                 <input id="inpTransitionMs" class="input mono" type="number" min="50" max="10000" step="50" value="800" />
+              </div>
+            </div>
+
+            <!-- OBS Source Filter Toggle -->
+            <div class="field-grid-3">
+              <div class="field">
+                <label for="selObsFilterAction">OBS Source Filter Action</label>
+                <select id="selObsFilterAction" class="select">
+                  <option value="none" selected>Disabled</option>
+                  <option value="enable">Enable Filter</option>
+                  <option value="disable">Disable Filter</option>
+                  <option value="toggle">Toggle Filter</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="inpObsFilterSource">Source / Scene Name</label>
+                <input id="inpObsFilterSource" list="dlObsSources" class="input" type="text" placeholder="e.g. Camera / Blur" />
+              </div>
+              <div class="field">
+                <label for="inpObsFilterName">Filter Name</label>
+                <input id="inpObsFilterName" class="input" type="text" placeholder="e.g. Fade Out / Blur" />
               </div>
             </div>
           </div>
@@ -789,6 +863,184 @@
             </div>
           </div>
         </section>
+
+        <!-- DEEP CUSTOMIZATION (TYPOGRAPHY, GEOMETRY, ANCHOR, CUSTOM CSS) -->
+        <section class="panel-card">
+          <div class="panel-head">
+            <div class="panel-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line></svg>
+              <span>Deep Customizer &amp; OBS Position</span>
+            </div>
+            <button id="btnResetDeepStyle" class="btn btn-sm" type="button">Reset FX</button>
+          </div>
+          <div class="panel-body">
+            <div class="field-grid-2">
+              <div class="field">
+                <label for="selFontFamily">Font Family Override</label>
+                <select id="selFontFamily" class="select">
+                  <option value="default" selected>Template Default</option>
+                  <option value="JetBrains Mono">JetBrains Mono (Code)</option>
+                  <option value="Orbitron">Orbitron (Sci-Fi)</option>
+                  <option value="Outfit">Outfit (Modern Bold)</option>
+                  <option value="Chakra Petch">Chakra Petch (Esports)</option>
+                  <option value="Space Grotesk">Space Grotesk (Studio)</option>
+                  <option value="Press Start 2P">Press Start 2P (Pixel)</option>
+                  <option value="Playfair Display">Playfair Display (Serif)</option>
+                  <option value="Quicksand">Quicksand (Cozy)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="selPositionAnchor">OBS Screen Anchor</label>
+                <select id="selPositionAnchor" class="select">
+                  <option value="center" selected>Center</option>
+                  <option value="top-left">Top-Left Corner</option>
+                  <option value="top-right">Top-Right Corner</option>
+                  <option value="bottom-left">Bottom-Left Corner</option>
+                  <option value="bottom-right">Bottom-Right Corner</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field-grid-2">
+              <div class="field">
+                <label for="rngBorderRadius">Corner Radius <span id="lblBorderRadius">Auto</span></label>
+                <input id="rngBorderRadius" type="range" min="-1" max="44" value="-1" />
+              </div>
+              <div class="field">
+                <label for="rngGlowIntensity">Glow Intensity <span id="lblGlowIntensity">100%</span></label>
+                <input id="rngGlowIntensity" type="range" min="0" max="200" value="100" />
+              </div>
+              <div class="field">
+                <label for="rngBackdropBlur">Glass Blur <span id="lblBackdropBlur">18px</span></label>
+                <input id="rngBackdropBlur" type="range" min="0" max="32" value="18" />
+              </div>
+              <div class="field">
+                <label for="rngLetterSpacing">Letter Spacing <span id="lblLetterSpacing">0px</span></label>
+                <input id="rngLetterSpacing" type="range" min="-4" max="12" value="0" />
+              </div>
+            </div>
+
+            <div class="field-grid-2">
+              <div class="field">
+                <label for="rngPositionPad">Corner Safe Margin <span id="lblPositionPad">32px</span></label>
+                <input id="rngPositionPad" type="range" min="0" max="120" value="32" />
+              </div>
+              <div class="toggle-row">
+                <div class="toggle-text">
+                  <strong>Text Outline Stroke</strong>
+                  <span>Garis tepi hitam agar terbaca di atas game</span>
+                </div>
+                <label class="switch">
+                  <input id="chkTextOutline" type="checkbox" />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="txtCustomCss">Custom CSS Override (Advanced)</label>
+              <textarea id="txtCustomCss" class="textarea-code" placeholder="/* Contoh: .ot-digits { color: #fde047 !important; } */"></textarea>
+            </div>
+          </div>
+        </section>
+
+        <!-- SAVED PROFILES & JSON BACKUP -->
+        <section class="panel-card">
+          <div class="panel-head">
+            <div class="panel-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+              <span>Saved Profiles &amp; JSON Backup</span>
+            </div>
+            <div class="panel-head-actions">
+              <button id="btnExportJson" class="btn btn-sm" type="button">Export</button>
+              <label class="btn btn-sm btn-cyan" style="cursor:pointer;">
+                Import
+                <input id="inpImportJson" type="file" accept=".json,application/json" style="display:none;" />
+              </label>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="copy-inline-row">
+              <input id="inpProfileName" class="input" type="text" placeholder="Nama profil (misal: Starting Soon 5m)" />
+              <button id="btnSaveProfile" class="btn btn-primary btn-sm" type="button">Save Profile</button>
+            </div>
+            <div id="profileList" class="profile-list"></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- TAB 4: QUICK TUTORIAL & USAGE GUIDE -->
+      <div id="tabGuide" class="tab-pane">
+        <section class="panel-card">
+          <div class="panel-head">
+            <div class="panel-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+              <span>Quick Tutorial &amp; Petunjuk Penggunaan Dasar</span>
+            </div>
+          </div>
+
+          <div class="panel-body">
+            <div class="tut-step">
+              <span class="tut-num">1</span>
+              <div class="tut-content">
+                <strong>Pasang Overlay ke OBS (Browser Source)</strong>
+                <span>Klik tombol <code>Copy Link</code> di kanan atas. Di OBS Studio, tambah Source baru &rarr; <strong>Browser</strong>, paste URL tersebut, set Width <code>1920</code> &times; Height <code>1080</code>. Pastikan <em>Shutdown source when not visible</em> <strong>tidak dicentang</strong> agar alarm selesai penuh.</span>
+              </div>
+            </div>
+
+            <div class="tut-step">
+              <span class="tut-num">2</span>
+              <div class="tut-content">
+                <strong>Pasang Panel Kontrol di OBS Dock</strong>
+                <span>Di OBS Studio, buka menu <strong>Docks &rarr; Custom Browser Docks</strong>. Isi nama (misal <code>TIMER</code>) dan paste URL dari <strong>Style &rarr; OBS Custom Browser Dock Link</strong> (<code>index.html?dock=1</code>). Tampilan otomatis menyesuaikan lebar dock!</span>
+              </div>
+            </div>
+
+            <div class="tut-step">
+              <span class="tut-num">3</span>
+              <div class="tut-content">
+                <strong>Hubungkan OBS WebSocket &amp; Advanced Scene Switcher</strong>
+                <span>Di OBS, buka <strong>Tools &rarr; WebSocket Server Settings</strong>, aktifkan server (port <code>4455</code>). Masuk ke tab <strong>OBS</strong> di panel ini lalu klik <strong>Connect</strong>. Di <em>Advanced Scene Switcher &rarr; Macros</em>, buat kondisi: <strong>Websocket message</strong> = <code>timer_fade_now</code> &rarr; Aksi: <strong>Switch Scene (Fade)</strong> atau <strong>Hide Source</strong>.</span>
+              </div>
+            </div>
+
+            <div class="tut-step">
+              <span class="tut-num">4</span>
+              <div class="tut-content">
+                <strong>Custom Alarm Audio &amp; Monitoring OBS</strong>
+                <span>Buka tab <strong>Alarm</strong>, pilih preset bawaan atau <strong>Uploaded Audio File</strong> (audio akan diputar 100% penuh tanpa terpotong). Jika mencentang <em>Control audio via OBS</em> dan tidak terdengar di headphone, buka <strong>Audio Mixer &rarr; Gear &rarr; Advanced Audio Properties</strong> lalu ubah ke <code>Monitor and Output</code>.</span>
+              </div>
+            </div>
+
+            <div class="tut-step">
+              <span class="tut-num">5</span>
+              <div class="tut-content">
+                <strong>4 Mode &amp; Kustomisasi Penuh (16 Template)</strong>
+                <span>Gunakan switcher di tab <strong>Control</strong> untuk berpindah antara <strong>Timer</strong>, <strong>Jam Digital</strong>, <strong>Target Time</strong> (hitung mundur ke jam tertentu misal <code>20:00</code>), dan <strong>Stopwatch</strong>. Buka tab <strong>Style</strong> untuk memilih 16 template, <strong>Show/Hide setiap bagian</strong>, atur posisi sudut layar (<em>Anchor</em>), dan simpan sebagai <strong>Profile</strong>.</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel-card">
+          <div class="panel-head">
+            <div class="panel-title">Keyboard Shortcuts &amp; Perintah Remote AdvSS</div>
+          </div>
+          <div class="panel-body">
+            <div class="kbd-grid">
+              <div class="kbd-item"><span>Start / Pause</span><span class="kbd-key">Space</span></div>
+              <div class="kbd-item"><span>Reset Timer</span><span class="kbd-key">R</span></div>
+              <div class="kbd-item"><span>Stop / Mute Alarm</span><span class="kbd-key">M</span></div>
+              <div class="kbd-item"><span>Toggle Fade</span><span class="kbd-key">F</span></div>
+            </div>
+
+            <div class="guide-box">
+              <strong>Kontrol Balik dari Advanced Scene Switcher (Vendor Event):</strong><br />
+              Kirim pesan berikut dari Macro <em>AdvSS</em> ke aplikasi ini:<br />
+              <code>start</code> &bull; <code>pause</code> &bull; <code>toggle</code> &bull; <code>reset</code> &bull; <code>restart</code> &bull; <code>stop_alarm</code> &bull; <code>fade</code> &bull; <code>unfade</code> &bull; <code>set:300</code> &bull; <code>add:60</code> &bull; <code>mode:clock</code> &bull; <code>mode:timer</code> &bull; <code>mode:target</code> &bull; <code>mode:stopwatch</code>
+            </div>
+          </div>
+        </section>
       </div>
 
       <!-- LIVE TELEMETRY LOG -->
@@ -811,10 +1063,10 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite">Copied to clipboard!</div>
 
-  <script src="js/obs-ws.js?v=8"></script>
-  <script src="js/state-sync.js?v=8"></script>
-  <script src="js/audio-engine.js?v=8"></script>
-  <script src="js/overlay-renderer.js?v=8"></script>
-  <script src="js/control.js?v=8"></script>
+  <script src="js/obs-ws.js?v=9"></script>
+  <script src="js/state-sync.js?v=9"></script>
+  <script src="js/audio-engine.js?v=9"></script>
+  <script src="js/overlay-renderer.js?v=9"></script>
+  <script src="js/control.js?v=9"></script>
 </body>
 </html>

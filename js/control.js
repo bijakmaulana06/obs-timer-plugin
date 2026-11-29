@@ -232,11 +232,19 @@
 
   function syncFormFromConfig() {
     const c = bus.config;
-    const isClock = c.widgetMode === 'clock';
-    $('btnModeTimer').classList.toggle('active', !isClock);
-    $('btnModeClock').classList.toggle('active', isClock);
-    $('timerControlsGroup').style.display = isClock ? 'none' : 'flex';
-    $('clockControlsGroup').style.display = isClock ? 'flex' : 'none';
+    const mode = c.widgetMode || 'timer';
+    $('btnModeTimer').classList.toggle('active', mode === 'timer');
+    $('btnModeClock').classList.toggle('active', mode === 'clock');
+    $('btnModeTarget').classList.toggle('active', mode === 'target');
+    $('btnModeStopwatch').classList.toggle('active', mode === 'stopwatch');
+
+    $('timerControlsGroup').style.display = mode === 'timer' ? 'flex' : 'none';
+    $('clockControlsGroup').style.display = mode === 'clock' ? 'flex' : 'none';
+    $('targetControlsGroup').style.display = mode === 'target' ? 'flex' : 'none';
+    $('stopwatchControlsGroup').style.display = mode === 'stopwatch' ? 'flex' : 'none';
+
+    $('inpTargetClockTime').value = c.targetClockTime || '20:00';
+    $('inpSwGoalSec').value = c.stopwatchGoalSec || 0;
 
     $('selClockFormat').value = c.clockUse24Hour === false ? '12' : '24';
     $('selClockLocale').value = c.clockDateLocale || 'id-ID';
@@ -340,6 +348,35 @@
     $('chkShowTenths').checked = Boolean(c.showTenthsUnder10s);
     $('inpChannelId').value = c.channelId || '';
 
+    // Warning cues & OBS filter
+    $('selTickWarning').value = String(c.tickWarningSec || 0);
+    $('inpAdvssWarnSec').value = c.advssWarningSec || 60;
+    $('inpAdvssWarnMsg').value = c.advssMsgOnWarning || '';
+    $('selObsFilterAction').value = c.obsFilterAction || 'none';
+    $('inpObsFilterSource').value = c.obsFilterSource || '';
+    $('inpObsFilterName').value = c.obsFilterName || '';
+
+    // Deep Style Customizer
+    $('selFontFamily').value = c.fontFamily || 'default';
+    $('selPositionAnchor').value = c.positionAnchor || 'center';
+    const rad = Number.isFinite(Number(c.borderRadius)) ? Number(c.borderRadius) : -1;
+    $('rngBorderRadius').value = rad;
+    $('lblBorderRadius').textContent = rad < 0 ? 'Auto' : `${rad}px`;
+    const glow = Number.isFinite(Number(c.glowIntensity)) ? Number(c.glowIntensity) : 100;
+    $('rngGlowIntensity').value = glow;
+    $('lblGlowIntensity').textContent = `${glow}%`;
+    const blur = Number.isFinite(Number(c.backdropBlur)) ? Number(c.backdropBlur) : 18;
+    $('rngBackdropBlur').value = blur;
+    $('lblBackdropBlur').textContent = `${blur}px`;
+    const ls = Number(c.letterSpacing) || 0;
+    $('rngLetterSpacing').value = ls;
+    $('lblLetterSpacing').textContent = `${ls}px`;
+    const pad = Number.isFinite(Number(c.positionPadding)) ? Number(c.positionPadding) : 32;
+    $('rngPositionPad').value = pad;
+    $('lblPositionPad').textContent = `${pad}px`;
+    $('chkTextOutline').checked = Boolean(c.textOutline);
+    $('txtCustomCss').value = c.customCss || '';
+
     if (window.location.protocol === 'https:') {
       $('httpsNoticeBox').style.display = '';
     }
@@ -430,6 +467,22 @@
           );
         } catch (err) {
           logEvent(`OBS Scene switch error: ${err.message}`, 'err');
+        }
+      }
+
+      if (cfg.obsFilterAction && cfg.obsFilterAction !== 'none' && cfg.obsFilterSource && cfg.obsFilterName) {
+        try {
+          const enabled = await obs.setSourceFilterState(
+            cfg.obsFilterSource,
+            cfg.obsFilterName,
+            cfg.obsFilterAction
+          );
+          logEvent(
+            `OBS Filter "${cfg.obsFilterName}" on "${cfg.obsFilterSource}" -> ${enabled ? 'Enabled' : 'Disabled'}`,
+            'ok'
+          );
+        } catch (err) {
+          logEvent(`OBS Filter error: ${err.message}`, 'err');
         }
       }
     }
@@ -677,14 +730,15 @@
       });
     });
 
-    // Unified OBS Dock 5-Tab Bar
+    // Unified OBS Dock 6-Tab Bar
     document.querySelectorAll('#dockTabsNav .dock-tab-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         currentDockTab = btn.dataset.dockTab;
         if (
           currentDockTab === 'tabAlarmFade' ||
           currentDockTab === 'tabObsAdvss' ||
-          currentDockTab === 'tabThemeLinks'
+          currentDockTab === 'tabThemeLinks' ||
+          currentDockTab === 'tabGuide'
         ) {
           currentDesktopTab = currentDockTab;
         }
@@ -827,6 +881,333 @@
     };
     $('btnModeTimer').addEventListener('click', () => setWidgetMode('timer'));
     $('btnModeClock').addEventListener('click', () => setWidgetMode('clock'));
+    $('btnModeTarget').addEventListener('click', () => setWidgetMode('target'));
+    $('btnModeStopwatch').addEventListener('click', () => setWidgetMode('stopwatch'));
+
+    // Target Time Mode ("Count down to HH:MM")
+    const computeTargetRemainingMs = (hhmm) => {
+      const [hStr, mStr] = String(hhmm || '20:00').split(':');
+      const h = parseInt(hStr || '0', 10);
+      const m = parseInt(mStr || '0', 10);
+      const now = new Date();
+      const target = new Date(now);
+      target.setHours(h, m, 0, 0);
+      if (target.getTime() <= now.getTime() + 1000) {
+        target.setDate(target.getDate() + 1);
+      }
+      return Math.max(1000, target.getTime() - now.getTime());
+    };
+
+    const startTargetCountdown = (hhmmOverride) => {
+      const hhmm = hhmmOverride || $('inpTargetClockTime').value || '20:00';
+      $('inpTargetClockTime').value = hhmm;
+      bus.updateConfig({ widgetMode: 'target', targetClockTime: hhmm });
+      const remMs = computeTargetRemainingMs(hhmm);
+      clearTimeout(postAlarmTimer);
+      alarm.stop(false);
+      bus.sendCommand('stop_alarm');
+      const runId = `run_target_${Date.now()}`;
+      handledEndRunId = null;
+      handledFadeRunId = null;
+      lastWarnRunId = null;
+      lastTickSecond = -1;
+      bus.updateRuntime({
+        runId,
+        status: 'running',
+        remainingMs: remMs,
+        totalMs: remMs,
+        targetEndEpochMs: Date.now() + remMs,
+        alarmPlaying: false,
+        fadedOut: false
+      });
+      syncFormFromConfig();
+      updateTransportButtons();
+      previewRenderer.render(bus.config, bus.runtime);
+      logEvent(`Target countdown started -> ${hhmm} (${window.StateSync.formatTime(remMs, true)})`, 'ok');
+      executeObsActions('start');
+    };
+
+    $('inpTargetClockTime').addEventListener('change', (e) => {
+      bus.updateConfig({ targetClockTime: e.target.value });
+      refreshGeneratedLinks();
+    });
+    $('btnStartTargetCountdown').addEventListener('click', () => startTargetCountdown());
+    document.querySelectorAll('[data-target-offset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mins = Number(btn.dataset.targetOffset) || 10;
+        const t = new Date(Date.now() + mins * 60000);
+        const hhmm = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+        startTargetCountdown(hhmm);
+      });
+    });
+    $('btnTargetNextHour').addEventListener('click', () => {
+      const t = new Date();
+      t.setHours(t.getHours() + 1, 0, 0, 0);
+      const hhmm = `${String(t.getHours()).padStart(2, '0')}:00`;
+      startTargetCountdown(hhmm);
+    });
+
+    // Stopwatch Mode
+    const updateStopwatchBtn = () => {
+      const btn = $('btnSwStartPause');
+      if (!btn) return;
+      if (bus.runtime.swStatus === 'running') {
+        btn.textContent = 'Pause Stopwatch';
+        btn.className = 'btn btn-success';
+      } else {
+        btn.textContent = bus.runtime.elapsedMs > 0 ? 'Resume' : 'Start Stopwatch';
+        btn.className = 'btn btn-primary';
+      }
+    };
+
+    $('btnSwStartPause').addEventListener('click', () => {
+      if (bus.runtime.swStatus === 'running') {
+        const elapsed = Math.max(0, Date.now() - (bus.runtime.swStartEpochMs || Date.now()));
+        bus.updateRuntime({ swStatus: 'paused', elapsedMs: elapsed, swStartEpochMs: null });
+      } else {
+        const base = Number(bus.runtime.elapsedMs) || 0;
+        handledEndRunId = null;
+        handledFadeRunId = null;
+        bus.updateRuntime({
+          runId: `sw_${Date.now()}`,
+          swStatus: 'running',
+          swStartEpochMs: Date.now() - base,
+          elapsedMs: base,
+          fadedOut: false
+        });
+      }
+      updateStopwatchBtn();
+    });
+    $('btnSwReset').addEventListener('click', () => {
+      alarm.stop(false);
+      bus.sendCommand('stop_alarm');
+      handledEndRunId = null;
+      handledFadeRunId = null;
+      bus.updateRuntime({ swStatus: 'idle', swStartEpochMs: null, elapsedMs: 0, alarmPlaying: false, fadedOut: false });
+      updateStopwatchBtn();
+      previewRenderer.render(bus.config, bus.runtime);
+    });
+    $('btnSwAddMin').addEventListener('click', () => {
+      if (bus.runtime.swStatus === 'running' && bus.runtime.swStartEpochMs) {
+        bus.updateRuntime({ swStartEpochMs: bus.runtime.swStartEpochMs - 60000 });
+      } else {
+        bus.updateRuntime({ elapsedMs: (Number(bus.runtime.elapsedMs) || 0) + 60000 });
+      }
+      previewRenderer.render(bus.config, bus.runtime);
+    });
+    $('inpSwGoalSec').addEventListener('change', (e) => {
+      bus.updateConfig({ stopwatchGoalSec: Math.max(0, parseInt(e.target.value, 10) || 0) });
+      refreshGeneratedLinks();
+    });
+
+    // Warning cues & OBS Filter bindings
+    $('selTickWarning').addEventListener('change', (e) => {
+      bus.updateConfig({ tickWarningSec: parseInt(e.target.value, 10) || 0 });
+      refreshGeneratedLinks();
+    });
+    $('inpAdvssWarnSec').addEventListener('change', (e) => {
+      bus.updateConfig({ advssWarningSec: Math.max(1, parseInt(e.target.value, 10) || 60) });
+      refreshGeneratedLinks();
+    });
+    $('inpAdvssWarnMsg').addEventListener('input', (e) => {
+      bus.updateConfig({ advssMsgOnWarning: e.target.value.trim() });
+      refreshGeneratedLinks();
+    });
+    $('selObsFilterAction').addEventListener('change', (e) => {
+      bus.updateConfig({ obsFilterAction: e.target.value });
+      refreshGeneratedLinks();
+    });
+    $('inpObsFilterSource').addEventListener('input', (e) => {
+      bus.updateConfig({ obsFilterSource: e.target.value.trim() });
+      refreshGeneratedLinks();
+    });
+    $('inpObsFilterName').addEventListener('input', (e) => {
+      bus.updateConfig({ obsFilterName: e.target.value.trim() });
+      refreshGeneratedLinks();
+    });
+
+    // Deep Customizer bindings
+    $('selFontFamily').addEventListener('change', (e) => {
+      bus.updateConfig({ fontFamily: e.target.value });
+      refreshGeneratedLinks();
+      previewRenderer.render(bus.config, bus.runtime);
+    });
+    $('selPositionAnchor').addEventListener('change', (e) => {
+      bus.updateConfig({ positionAnchor: e.target.value });
+      refreshGeneratedLinks();
+      previewRenderer.render(bus.config, bus.runtime);
+    });
+    $('rngBorderRadius').addEventListener('input', (e) => {
+      const v = Number(e.target.value);
+      $('lblBorderRadius').textContent = v < 0 ? 'Auto' : `${v}px`;
+      bus.updateConfig({ borderRadius: v });
+      refreshGeneratedLinks();
+      previewRenderer.render(bus.config, bus.runtime);
+    });
+    $('rngGlowIntensity').addEventListener('input', (e) => {
+      const v = Number(e.target.value);
+      $('lblGlowIntensity').textContent = `${v}%`;
+      bus.updateConfig({ glowIntensity: v });
+      refreshGeneratedLinks();
+      previewRenderer.render(bus.config, bus.runtime);
+    });
+    $('rngBackdropBlur').addEventListener('input', (e) => {
+      const v = Number(e.target.value);
+      $('lblBackdropBlur').textContent = `${v}px`;
+      bus.updateConfig({ backdropBlur: v });
+      refreshGeneratedLinks();
+      previewRenderer.render(bus.config, bus.runtime);
+    });
+    $('rngLetterSpacing').addEventListener('input', (e) => {
+      const v = Number(e.target.value);
+      $('lblLetterSpacing').textContent = `${v}px`;
+      bus.updateConfig({ letterSpacing: v });
+      refreshGeneratedLinks();
+      previewRenderer.render(bus.config, bus.runtime);
+    });
+    $('rngPositionPad').addEventListener('input', (e) => {
+      const v = Number(e.target.value);
+      $('lblPositionPad').textContent = `${v}px`;
+      bus.updateConfig({ positionPadding: v });
+      refreshGeneratedLinks();
+      previewRenderer.render(bus.config, bus.runtime);
+    });
+    $('chkTextOutline').addEventListener('change', (e) => {
+      bus.updateConfig({ textOutline: e.target.checked });
+      refreshGeneratedLinks();
+      previewRenderer.render(bus.config, bus.runtime);
+    });
+    $('txtCustomCss').addEventListener('input', (e) => {
+      bus.updateConfig({ customCss: e.target.value });
+      refreshGeneratedLinks();
+      previewRenderer.render(bus.config, bus.runtime);
+    });
+    $('btnResetDeepStyle').addEventListener('click', () => {
+      bus.updateConfig({
+        fontFamily: 'default',
+        borderRadius: -1,
+        glowIntensity: 100,
+        backdropBlur: 18,
+        letterSpacing: 0,
+        textOutline: false,
+        positionAnchor: 'center',
+        positionPadding: 32,
+        customCss: ''
+      });
+      syncFormFromConfig();
+      previewRenderer.render(bus.config, bus.runtime);
+      showToast('Deep style effects reset!');
+    });
+
+    // Saved Profiles & JSON Export / Import
+    const PROFILES_KEY = 'obs_timer_saved_profiles_v1';
+    const readProfiles = () => {
+      try {
+        return JSON.parse(localStorage.getItem(PROFILES_KEY) || '[]');
+      } catch {
+        return [];
+      }
+    };
+    const renderProfiles = () => {
+      const list = $('profileList');
+      if (!list) return;
+      const items = readProfiles();
+      if (!items.length) {
+        list.innerHTML = '<div style="font-size:0.72rem;color:var(--text-muted);text-align:center;padding:8px;">Belum ada profile tersimpan. Ketik nama di atas lalu klik Save Profile.</div>';
+        return;
+      }
+      list.innerHTML = '';
+      items.forEach((p, idx) => {
+        const row = document.createElement('div');
+        row.className = 'profile-item';
+        row.innerHTML = `
+          <div class="profile-item-info">
+            <strong></strong>
+            <span>${p.config.widgetMode || 'timer'} &bull; ${p.config.theme || 'glass'}</span>
+          </div>
+          <div class="panel-head-actions">
+            <button class="btn btn-sm btn-cyan" type="button">Load</button>
+            <button class="btn btn-sm btn-danger" type="button">&times;</button>
+          </div>
+        `;
+        row.querySelector('strong').textContent = p.name;
+        const [btnLoad, btnDel] = row.querySelectorAll('button');
+        btnLoad.addEventListener('click', () => {
+          bus.updateConfig({ ...p.config, channelId: bus.config.channelId });
+          syncFormFromConfig();
+          previewRenderer.render(bus.config, bus.runtime);
+          showToast(`Loaded profile "${p.name}"`);
+        });
+        btnDel.addEventListener('click', () => {
+          const next = readProfiles().filter((_, i) => i !== idx);
+          localStorage.setItem(PROFILES_KEY, JSON.stringify(next));
+          renderProfiles();
+        });
+        list.appendChild(row);
+      });
+    };
+    renderProfiles();
+
+    $('btnSaveProfile').addEventListener('click', () => {
+      const name = $('inpProfileName').value.trim() || `Preset ${new Date().toLocaleTimeString().slice(0, 5)}`;
+      const items = readProfiles();
+      items.unshift({ name, savedAt: Date.now(), config: { ...bus.config } });
+      localStorage.setItem(PROFILES_KEY, JSON.stringify(items.slice(0, 20)));
+      $('inpProfileName').value = '';
+      renderProfiles();
+      showToast(`Saved profile "${name}"!`);
+    });
+
+    $('btnExportJson').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(bus.config, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `pulsefade-config-${bus.config.theme || 'preset'}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('Exported config JSON!');
+    });
+
+    $('inpImportJson').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        if (parsed && typeof parsed === 'object') {
+          bus.updateConfig({ ...parsed, channelId: bus.config.channelId });
+          syncFormFromConfig();
+          previewRenderer.render(bus.config, bus.runtime);
+          showToast(`Imported "${file.name}"!`);
+          logEvent(`Imported JSON configuration from "${file.name}"`, 'ok');
+        }
+      } catch (err) {
+        logEvent(`Invalid JSON file: ${err.message}`, 'err');
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    // Global Keyboard Shortcuts (Space = Start/Pause, R = Reset, M = Mute, F = Toggle Fade)
+    window.addEventListener('keydown', (e) => {
+      const tag = (e.target?.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.ctrlKey || e.metaKey || e.altKey) {
+        return;
+      }
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (bus.config.widgetMode === 'stopwatch') $('btnSwStartPause').click();
+        else startOrPauseTimer();
+      } else if (e.key === 'r' || e.key === 'R') {
+        if (bus.config.widgetMode === 'stopwatch') $('btnSwReset').click();
+        else resetTimer(false);
+      } else if (e.key === 'm' || e.key === 'M') {
+        stopAlarmEverywhere();
+      } else if (e.key === 'f' || e.key === 'F') {
+        $('btnManualFadeToggle').click();
+      }
+    });
 
     $('selClockFormat').addEventListener('change', (e) => {
       bus.updateConfig({ clockUse24Hour: e.target.value === '24' });
@@ -1354,11 +1735,55 @@
     updatePeerBadge();
   }, 3000);
 
-  // 60fps smooth render loop (Countdown + Live Digital Clock)
+  let lastWarnRunId = null;
+  let lastTickSecond = -1;
+
+  // 60fps smooth render loop (Countdown, Target Time, Stopwatch, & Live Digital Clock)
   function tick() {
-    if (bus.runtime.status === 'running' && bus.runtime.targetEndEpochMs) {
+    if (bus.config.widgetMode === 'stopwatch') {
+      if (bus.runtime.swStatus === 'running' && bus.runtime.swStartEpochMs) {
+        const elapsed = Math.max(0, Date.now() - bus.runtime.swStartEpochMs);
+        bus.runtime.elapsedMs = elapsed;
+        const goalMs = (Number(bus.config.stopwatchGoalSec) || 0) * 1000;
+        if (goalMs > 0 && elapsed >= goalMs && handledEndRunId !== bus.runtime.runId) {
+          handleCountdownFinished();
+        }
+        previewRenderer.render(bus.config, bus.runtime);
+      }
+    } else if (bus.runtime.status === 'running' && bus.runtime.targetEndEpochMs) {
       const rem = Math.max(0, bus.runtime.targetEndEpochMs - Date.now());
       bus.runtime.remainingMs = rem;
+      const secLeft = Math.ceil(rem / 1000);
+
+      // Soft countdown ticks in last N seconds
+      const tickLim = Number(bus.config.tickWarningSec) || 0;
+      if (tickLim > 0 && secLeft > 0 && secLeft <= tickLim && secLeft !== lastTickSecond) {
+        lastTickSecond = secLeft;
+        if (shouldPlayAudioInControl()) {
+          window.AudioModule.playSoftTick(bus.config.alarmVolume ?? 0.8);
+        }
+        bus.sendCommand('play_tick');
+      }
+
+      // Pre-end Advanced Scene Switcher warning trigger
+      const warnSec = Number(bus.config.advssWarningSec) || 0;
+      const warnMsg = bus.config.advssMsgOnWarning;
+      if (
+        warnMsg &&
+        warnSec > 0 &&
+        secLeft > 0 &&
+        secLeft <= warnSec &&
+        lastWarnRunId !== bus.runtime.runId
+      ) {
+        lastWarnRunId = bus.runtime.runId;
+        if (obs.identified && bus.config.advssEnabled) {
+          obs
+            .sendAdvancedSceneSwitcherMessage(warnMsg)
+            .then(() => logEvent(`Sent AdvSS warning cue -> "${warnMsg}" (${secLeft}s left)`, 'warn'))
+            .catch(() => {});
+        }
+      }
+
       if (rem <= 0) {
         handleCountdownFinished();
       } else {

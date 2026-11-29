@@ -417,6 +417,26 @@
       }
       await this.request('SetCurrentProgramScene', { sceneName: targetSceneName });
     }
+
+    /**
+     * Enable, disable, or toggle an OBS Source Filter (e.g. Blur, Color Correction, Move filter)
+     */
+    async setSourceFilterState(sourceName, filterName, mode = 'enable') {
+      if (!sourceName || !filterName) {
+        throw new Error('Source name and Filter name are required');
+      }
+      let targetEnabled = mode === 'enable';
+      if (mode === 'toggle') {
+        const res = await this.request('GetSourceFilter', { sourceName, filterName });
+        targetEnabled = !res.filterEnabled;
+      }
+      await this.request('SetSourceFilterEnabled', {
+        sourceName,
+        filterName,
+        filterEnabled: targetEnabled
+      });
+      return targetEnabled;
+    }
   }
 
   global.ObsWsClient = ObsWsClient;

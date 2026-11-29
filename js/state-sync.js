@@ -52,8 +52,12 @@
 
   const DEFAULT_CONFIG = {
     channelId: '',
-    // Widget Mode: 'timer' | 'clock'
+    // Widget Mode: 'timer' | 'clock' | 'target' | 'stopwatch'
     widgetMode: 'timer',
+
+    // Target Time Mode ("Count down to HH:MM") & Stopwatch Mode
+    targetClockTime: '20:00',
+    stopwatchGoalSec: 0, // 0 = no alarm goal
 
     // Digital Clock settings
     clockUse24Hour: true,
@@ -73,15 +77,29 @@
     autoStartOnLoad: false,
     autoRestartOnObsVisible: true,
 
-    // Visual / Overlay design (16 templates)
+    // Visual / Overlay design (16 templates + Deep Customizer)
     theme: 'glass',
+    fontFamily: 'default', // 'default' | 'JetBrains Mono' | 'Orbitron' | 'Outfit' | 'Chakra Petch' | 'Space Grotesk' | 'Press Start 2P' | 'Playfair Display' | 'Quicksand'
     accentColor: '#6366f1',
     secondaryColor: '#22d3ee',
     textColor: '#f8fafc',
     cardOpacity: 0.78,
     scale: 1.0,
+    borderRadius: -1, // -1 = template default, 0..44 px override
+    glowIntensity: 100, // 0..200%
+    backdropBlur: 18, // 0..32 px
+    letterSpacing: 0, // -4..12 px
+    textOutline: false,
+    positionAnchor: 'center', // 'center' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
+    positionPadding: 32, // px
+    customCss: '',
     pulseWhenLow: true,
     lowThresholdSec: 15,
+
+    // Warning Cue / Countdown Ticks before 00:00
+    tickWarningSec: 0, // 0 = off, 5 / 10 = soft tick sound in last N seconds
+    advssWarningSec: 60,
+    advssMsgOnWarning: '', // e.g. 'timer_warning_1m'
 
     // Granular Template Part Visibility (Every single part can be shown or hidden!)
     showCardBg: true,
@@ -133,7 +151,10 @@
     obsDirectSceneSwitch: false,
     obsSwitchToScene: '',
     obsTransitionName: 'Fade',
-    obsTransitionDurationMs: 800
+    obsTransitionDurationMs: 800,
+    obsFilterAction: 'none', // 'none' | 'enable' | 'disable' | 'toggle'
+    obsFilterSource: '',
+    obsFilterName: ''
   };
 
   const DEFAULT_RUNTIME = {
@@ -201,7 +222,7 @@
     if (config.channelId) {
       base.searchParams.set('ch', config.channelId);
     }
-    base.searchParams.set('v', '8');
+    base.searchParams.set('v', '9');
     base.searchParams.set('cfg', toBase64Url(compact));
     return base.toString();
   }
@@ -237,9 +258,11 @@
     }
 
     if (params.get('ch')) parsed.channelId = params.get('ch');
-    if (params.get('mode') === 'clock' || params.get('mode') === 'timer') {
+    if (['clock', 'timer', 'target', 'stopwatch'].includes(params.get('mode'))) {
       parsed.widgetMode = params.get('mode');
     }
+    if (params.get('to')) parsed.targetClockTime = params.get('to');
+    if (params.get('pos')) parsed.positionAnchor = params.get('pos');
     if (params.get('format') === '12') parsed.clockUse24Hour = false;
     if (params.get('format') === '24') parsed.clockUse24Hour = true;
     if (params.get('t') || params.get('duration')) {

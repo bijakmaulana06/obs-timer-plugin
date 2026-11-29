@@ -412,6 +412,24 @@
     return url;
   }
 
+  let tickWavUrl = null;
+  function getTickWavUrl() {
+    if (tickWavUrl) return tickWavUrl;
+    const buf = new Float32Array(Math.ceil(0.09 * SAMPLE_RATE));
+    addToneToBuffer(buf, { freq: 1180, endFreq: 880, start: 0, dur: 0.08, type: 'sine', peak: 0.45 });
+    const blob = encodeWavBlob(buf, SAMPLE_RATE);
+    tickWavUrl = URL.createObjectURL(blob);
+    return tickWavUrl;
+  }
+
+  function playSoftTick(volume = 0.5) {
+    try {
+      const a = new Audio(getTickWavUrl());
+      a.volume = Math.max(0.05, Math.min(1, Number(volume) * 0.65));
+      a.play().catch(() => {});
+    } catch {}
+  }
+
   class AlarmEngine {
     constructor() {
       this.activeAudio = null;
@@ -565,6 +583,7 @@
   global.AudioModule = {
     ALARM_PRESETS,
     AlarmEngine,
+    playSoftTick,
     saveCustomAudioBlob,
     saveCustomAudioDataUrl,
     loadCustomAudioBlob: loadCustomAudioRecord,

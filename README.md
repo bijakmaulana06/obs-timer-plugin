@@ -1,47 +1,65 @@
-# PulseFade Studio — Hosted OBS Timer, Custom Alarm & Advanced Scene Switcher Controller
+# PulseFade Studio — OBS Timer, Digital Clock, Custom Alarm & Advanced Scene Switcher Suite
 
-A zero-build, static-hostable web app built specifically for **OBS Studio (v28+)** and **Advanced Scene Switcher**.
-
-## Features
-- **Ready-to-Use Shareable Links**: Every customization (duration, visual theme, colors, alarm preset or custom audio URL, fade timing, OBS WebSocket credentials, and Advanced Scene Switcher triggers) is automatically encoded into a single copy-pasteable `overlay.html?...` link.
-- **Customizable Alarm**:
-  - 6 synthesized Web Audio studio presets (zero external asset failures when hosted)
-  - Custom direct audio URL (`.mp3`, `.wav`, `.ogg`) embedded in shareable links
-  - Local audio file upload stored in IndexedDB
-  - Volume, Play Once / Repeat `N` times / Play for `X` seconds
-- **OBS Fade & Hide Automation**:
-  - **Built-in Browser Source Fade Effects**: Smoothly fade out the timer, fade to black, or **Hide the Fade Veil** (starts veiled while counting down, then fades out the veil after the alarm finishes).
-  - **Advanced Scene Switcher Collaboration (Bidirectional)**:
-    - Sends `CallVendorRequest` (`vendorName: "AdvancedSceneSwitcher"`, `requestType: "AdvancedSceneSwitcherMessage"`) at `00:00` (`timer_ended`) and right after the alarm finishes (`timer_fade_now`).
-    - Listens for incoming `AdvancedSceneSwitcher` vendor events (`start`, `pause`, `reset`, `restart`, `stop_alarm`, `fade`, `unfade`, `add:60`, `set:300`).
-  - **Direct OBS WebSocket v5 Actions**: Hide/show/toggle any OBS source (triggers OBS native Show/Hide *Fade* transition) or switch scenes using OBS's *Fade* transition.
+Aplikasi web statis (siap di-host di GitHub Pages, Netlify, Vercel, Cloudflare Pages, atau lokal) yang dirancang khusus untuk **OBS Studio (v28+)** dan **Advanced Scene Switcher**, dengan tampilan yang sepenuhnya responsif untuk **OBS Custom Browser Dock**.
 
 ---
 
-## Hosting Anywhere (Zero Build Step)
-Upload this folder directly to **GitHub Pages**, **Cloudflare Pages**, **Vercel**, **Netlify**, or any static web server:
-- Main Control Studio: `https://your-domain.com/` (`index.html`)
-- OBS Custom Dock URL: `https://your-domain.com/index.html?dock=1`
-- OBS Browser Source Overlay: `https://your-domain.com/overlay.html?...` (generated automatically in the top bar!)
+## Fitur Utama
+- **4 Mode Waktu Pro**:
+  1. **Countdown Timer** — Hitung mundur standar (`HH:MM:SS`) dengan preset cepat & live adjust (`+1m`, `-15s`, dll).
+  2. **Digital Clock (Jam Digital)** — Jam real-time `24 Jam` / `12 Jam`, hari & tanggal (Indonesia / English), zona waktu otomatis (`WIB`/`WITA`/`WIT`), serta tombol **Copy Dedicated Clock Link**.
+  3. **Target Time** — Hitung mundur otomatis menuju jam tertentu (contoh: `20:00 WIB`).
+  4. **Stopwatch (Count-Up)** — Hitung maju dengan opsi *Goal Alarm*.
+- **16 Template Desain Broadcast + 7 Palet Warna**:
+  - *Modern*: `Glass Studio`, `Split Tiles 3D`, `Orbital Dial` (60-tick watch bezel), `Lower-Third`.
+  - *Gaming / HUD*: `Minimal Neon`, `Cyberpunk HUD`, `Esports Skew`, `Hacker Terminal`.
+  - *Retro / 80s*: `Retro 8-Bit`, `7-Segment LED`, `Synthwave 80s`, `Neo-Brutalist`.
+  - *Clean / Cozy*: `Cozy Lo-Fi`, `Luxury Serif`, `Cinema Bold`, `Ultra-Minimal`.
+- **Full Customizer & Show / Hide Setiap Bagian**:
+  - Toggle independen untuk **12 bagian template**: *Card/Frame Bg, Header Label, Live Dot, Decor/Frame FX, Progress Bar/Dial, Main Digits, Seconds, Day & Date, Timezone, AM/PM, End Text, Tenths*.
+  - Pengaturan **Font Family (9 font)**, **Corner Radius**, **Glow Intensity**, **Glass Blur**, **Letter Spacing**, **Text Outline Stroke**, **OBS Screen Anchor (Center / 4 Sudut + Margin)**, dan **Custom CSS**.
+  - **Saved Profiles** & **Export / Import JSON**.
+- **Custom Alarm (Full Uncut Audio) & Warning Cues**:
+  - 6 preset audio WAV bawaan + **Custom Audio URL** + **Upload File Audio Lokal** (`.mp3`/`.wav`/`.ogg`/`.m4a`) yang diputar 100% penuh tanpa terpotong dan tersinkron otomatis ke OBS Browser Source.
+  - Opsi **Countdown Tick Sound** (5 atau 10 detik terakhir) dan **Pre-End Warning Message** ke Advanced Scene Switcher.
+- **Integrasi OBS WebSocket v5 & Advanced Scene Switcher (2-Arah)**:
+  - Mengirim trigger (`timer_fade_now` setelah alarm selesai penuh, `timer_ended`, `timer_started`, `timer_reset`, dan warning cue) ke *Advanced Scene Switcher*.
+  - Aksi OBS langsung: **Hide/Show Source**, **Switch Scene dengan Fade**, dan **Enable/Disable/Toggle OBS Source Filter**.
 
 ---
 
-## OBS + Advanced Scene Switcher Setup
+## Quick Tutorial — Panduan Dasar Penggunaan di OBS
 
-### 1. Enable OBS WebSocket Server
-1. In OBS Studio, open **Tools -> WebSocket Server Settings**.
-2. Check **Enable WebSocket server** (default port `4455`).
-3. If Server Password is enabled, enter it in **Tab 2 (OBS & Adv. Scene Switcher)** of PulseFade Studio (`ws://127.0.0.1:4455`).
+### 1. Jalankan / Host Aplikasi
+- **Lokal di PC**: Jalankan `start-local-preview.bat` (membuka `http://127.0.0.1:8765`).
+- **Online (Hosted)**: Upload repository ini ke **GitHub Pages** (*Settings -> Pages -> Branch: `main` / `(root)`*), Vercel, Netlify, atau Cloudflare Pages.
 
-### 2. Add Overlay to OBS
-1. Customize your timer, alarm, and theme in `index.html`.
-2. Click **Copy Link** in the top **Ready-to-Use OBS Browser Source Link** bar.
-3. In OBS, add a **Browser Source**, paste the URL, and set Width `1920` & Height `1080` (optional: check *Control audio via OBS* if you want OBS's Audio Mixer to control the alarm).
-4. *(Recommended)* Add the Control Panel directly inside OBS via **Docks -> Custom Browser Docks** using the **Copy Dock URL** button!
+### 2. Pasang Overlay di OBS (Browser Source)
+1. Buka aplikasi (`index.html`), atur template, warna, dan alarm.
+2. Klik **Copy Link** di pojok kanan atas.
+3. Di OBS Studio: **Sources -> `+` -> Browser**, paste URL tersebut, atur **Width `1920` & Height `1080`**.
+4. **Penting**: Jangan centang *Shutdown source when not visible* agar audio alarm selalu selesai diputar penuh saat berpindah scene.
 
-### 3. Collaborate with Advanced Scene Switcher
-1. In OBS, open **Tools -> Advanced Scene Switcher -> Macros** and click **+** to create a macro.
-2. **Condition (`If`)**: Select **Websocket** -> *Received message* equals `timer_fade_now` (or `timer_ended`).
-3. **Action (`Then`)**:
-   - **To Trigger Scene Fade**: Select **Scene** -> Switch to your Live scene using **Fade** transition.
-   - **To Hide a Fade Source**: Select **Scene Item Visibility** -> **Hide** your Fade/Overlay source (right-click that source in OBS -> *Hide Transition -> Fade* for a smooth fade-out!).
+### 3. Pasang Panel Kontrol di OBS Dock
+1. Di tab **Style**, salin **OBS Custom Browser Dock Link** (`index.html?dock=1`).
+2. Di OBS Studio: **Docks -> Custom Browser Docks**, beri nama (misal `TIMER`), paste URL, lalu klik **Apply**.
+3. Tampilan otomatis menyesuaikan lebar dock dengan 6 tab ringkas: **Control | Alarm | OBS | Style | Log | Guide**.
+
+### 4. Hubungkan OBS WebSocket & Advanced Scene Switcher
+1. Di OBS Studio: **Tools -> WebSocket Server Settings** -> aktifkan **Enable WebSocket server** (port `4455`).
+2. Buka tab **OBS** di panel PulseFade -> isi password jika ada -> klik **Connect** (status menjadi hijau **OBS OK**).
+3. Di OBS: **Tools -> Advanced Scene Switcher -> Macros** -> klik **`+`** buat macro baru:
+   - **Condition (`If`)**: `Websocket` -> *Received message* = `timer_fade_now` *(dipicu tepat setelah audio alarm selesai diputar penuh)*.
+   - **Action (`Then`)**: Pilih `Scene` (pindah scene dengan transisi **Fade**) atau `Scene Item Visibility` (Hide source Fade/Timer).
+
+### 5. Troubleshooting Audio OBS
+- Jika Anda mencentang **Control audio via OBS** di Browser Source dan suara tidak terdengar di headphone Anda (hanya masuk ke rekaman/stream):
+  - Klik ikon **Gear** di **OBS Audio Mixer -> Advanced Audio Properties** -> ubah **Audio Monitoring** pada Browser Source menjadi **`Monitor and Output`**.
+
+### Keyboard Shortcuts (Saat Panel/Dock Aktif)
+| Tombol | Fungsi |
+| :--- | :--- |
+| `Space` | Start / Pause Timer atau Stopwatch |
+| `R` | Reset Timer / Stopwatch |
+| `M` | Stop / Mute Alarm |
+| `F` | Toggle Fade Overlay secara manual |

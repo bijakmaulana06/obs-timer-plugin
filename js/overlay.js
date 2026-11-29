@@ -80,6 +80,12 @@
           )
           .catch((e) => console.warn('[Overlay OBS Scene Switch]', e));
       }
+
+      if (cfg.obsFilterAction && cfg.obsFilterAction !== 'none' && cfg.obsFilterSource && cfg.obsFilterName) {
+        obs
+          .setSourceFilterState(cfg.obsFilterSource, cfg.obsFilterName, cfg.obsFilterAction)
+          .catch((e) => console.warn('[Overlay OBS Filter]', e));
+      }
     }
   }
 
@@ -225,6 +231,10 @@
     if (cmd.action === 'test_alarm') {
       if (shouldPlayAudioHere()) {
         alarm.play(bus.config, () => {});
+      }
+    } else if (cmd.action === 'play_tick') {
+      if (shouldPlayAudioHere()) {
+        window.AudioModule.playSoftTick(bus.config.alarmVolume ?? 0.8);
       }
     } else if (cmd.action === 'stop_alarm') {
       alarm.stop(true);
@@ -372,9 +382,14 @@
     });
   });
 
-  // 60fps smooth countdown & digital clock render loop
+  // 60fps smooth countdown, target time, stopwatch & digital clock render loop
   function tick() {
-    if (bus.runtime.status === 'running' && bus.runtime.targetEndEpochMs) {
+    if (bus.config.widgetMode === 'stopwatch') {
+      if (bus.runtime.swStatus === 'running' && bus.runtime.swStartEpochMs) {
+        bus.runtime.elapsedMs = Math.max(0, Date.now() - bus.runtime.swStartEpochMs);
+        renderer.render(bus.config, bus.runtime);
+      }
+    } else if (bus.runtime.status === 'running' && bus.runtime.targetEndEpochMs) {
       const rem = Math.max(0, bus.runtime.targetEndEpochMs - Date.now());
       bus.runtime.remainingMs = rem;
       if (rem <= 0) {

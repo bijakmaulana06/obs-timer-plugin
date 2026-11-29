@@ -108,7 +108,7 @@
 
     buildScaffold() {
       this.mountEl.innerHTML = `
-        <div class="ot-root">
+        <div class="ot-root${this.isPreview ? ' is-preview-root' : ''}">
           <div class="ot-screen-veil"></div>
           <div class="ot-widget-scaler">
             <div class="ot-card-host"></div>
@@ -424,21 +424,10 @@
       const theme = config.theme || 'glass';
       this.ensureDom(mode, theme);
 
-      let effectiveScale = Number(config.scale) || 1;
-      if (this.isPreview) {
-        const cw = this.mountEl.clientWidth || 360;
-        const ch = this.mountEl.clientHeight || 150;
-        const fitW = (cw - 24) / 480;
-        const fitH = (ch - 16) / 275;
-        const baseFit = Math.max(0.24, Math.min(0.54, fitW, fitH));
-        effectiveScale = Math.min(baseFit * 1.15, baseFit * (0.75 + 0.25 * effectiveScale));
-      }
-
       this.rootEl.style.setProperty('--ot-accent', config.accentColor || '#6366f1');
       this.rootEl.style.setProperty('--ot-accent-2', config.secondaryColor || '#22d3ee');
       this.rootEl.style.setProperty('--ot-text', config.textColor || '#f8fafc');
       this.rootEl.style.setProperty('--ot-card-alpha', String(config.cardOpacity ?? 0.78));
-      this.rootEl.style.setProperty('--ot-scale', String(effectiveScale));
       this.rootEl.style.setProperty('--ot-fade-ms', `${Number(config.overlayFadeDurationMs) || 1200}ms`);
 
       this.applyPartVisibility(config);
@@ -449,6 +438,22 @@
       } else {
         this.renderTimer(config, runtime);
       }
+
+      // Compute exact scale AFTER content & visibility are rendered so preview ALWAYS fits 100% centered
+      let effectiveScale = Number(config.scale) || 1;
+      if (this.isPreview && this.cardEl) {
+        const cw = this.mountEl.clientWidth || 320;
+        const ch = this.mountEl.clientHeight || 132;
+        const cardW = Math.max(180, this.cardEl.offsetWidth || 420);
+        const cardH = Math.max(80, this.cardEl.offsetHeight || 190);
+        const fitW = (cw - 24) / cardW;
+        const fitH = (ch - 22) / cardH;
+        const maxFit = Math.max(0.2, Math.min(0.68, fitW, fitH));
+        // Gently reflect user's scale slider (0.85x..1.0x of maxFit) without ever clipping edges
+        const sliderFactor = Math.max(0.75, Math.min(1.0, 0.8 + 0.14 * effectiveScale));
+        effectiveScale = maxFit * sliderFactor;
+      }
+      this.rootEl.style.setProperty('--ot-scale', String(effectiveScale));
     }
 
     renderClock(config, runtime) {

@@ -2739,3 +2739,31 @@ body.is-dock-layout .dock-tabs-bar {
   border: 1px solid var(--border-strong);
   color: #fff;
 }
+
+/* =========================================================
+   PERFECT CENTERED PREVIEW CANVAS FIX (NO CLIPPING / DRIFT)
+   ========================================================= */
+.preview-stage-wrap {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ot-root.is-preview-root {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.ot-root.is-preview-root .ot-widget-scaler {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) scale(var(--ot-scale));
+  transform-origin: center center;
+}
+
+.ot-root.is-preview-root .ot-widget-scaler.faded-out {
+  transform: translate(-50%, -50%) scale(calc(var(--ot-scale) * 0.94));
+}
